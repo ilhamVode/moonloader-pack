@@ -1,4 +1,4 @@
-local MANAGER_VERSION = '1.10.2'
+local MANAGER_VERSION = '1.10.3'
 local parallel = thisScript().filename:lower() == 'modio_mirror.lua'
 local LAYOUT_FIX_BUILD = 'fixed-scroll-layout-2026-06-16-v4'
 
@@ -21,7 +21,7 @@ function u8:decode(text)
     end))
 end
 -- BEGIN INSTALL
-local uiHash='8b1d2ec2429759b810e60396c7592eafcc44fefdad35cefb6c3fb91679f378ea'
+local uiHash='a4934234e17e41eb532c0a57d777bcdbef604f39a914f046a53f0cb2edddbfe1'
 local runtime=(os.getenv('LOCALAPPDATA') or '')..'\\ModioMirror\\runtime\\node_modules\\'
 local function ready()
     local marker=io.open(uiDir..'\\ready','r')
@@ -45,7 +45,7 @@ if not ready() then
 $ErrorActionPreference='Stop'
 $root=(Get-Location).Path
 [Environment]::CurrentDirectory=$root
-$ui=Join-Path $root 'modio_ui_1.10.2'
+$ui=Join-Path $root 'modio_ui_1.10.3'
 $modules=Join-Path $env:LOCALAPPDATA 'ModioMirror\runtime\node_modules'
 $work=Join-Path $env:TEMP ('modio-'+[guid]::NewGuid())
 $lock=New-Object System.Threading.Mutex($false,'Local\ModioInstall')
@@ -70,8 +70,8 @@ try{
     [IO.Directory]::CreateDirectory($work)|Out-Null
     $bundle=Join-Path $work 'ui'
     $base='https://raw.githubusercontent.com/ilhamVode/moonloader-pack/'
-    $zip='/dist/modio-ui-1.10.2.zip'
-    $hash='8b1d2ec2429759b810e60396c7592eafcc44fefdad35cefb6c3fb91679f378ea'
+    $zip='/dist/modio-ui-1.10.3.zip'
+    $hash='a4934234e17e41eb532c0a57d777bcdbef604f39a914f046a53f0cb2edddbfe1'
     try{Fetch ($base+'@CHANNEL@'+$zip) $hash $bundle}
     catch{Fetch ($base+'dev'+$zip) $hash $bundle}
     if(!(Test-Path 'lib\mimgui\init.lua') -or !(Test-Path 'lib\mimgui\cimguidx9.dll')){
@@ -281,13 +281,16 @@ function noOuterScrollFlags(flags)
     return flags + imguiWindowFlag('NoScrollbar') + imguiWindowFlag('NoScrollWithMouse')
 end
 
-function cacheBustUrl(url)
+local catalogRevision
+function cacheBustUrl(url, revision)
     url = tostring(url or '')
     if url == '' then return url end
     -- Keep the cache key on the final URL. GitHub's redirect drops the query.
     local prefix='https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/'
     if url:sub(1,#prefix)==prefix then
-        url='https://raw.githubusercontent.com/ilhamVode/moonloader-pack/'..url:sub(#prefix+1)
+        local relative=url:sub(#prefix+1)
+        if revision then relative=relative:gsub('^'..channel..'/',revision..'/',1) end
+        url='https://raw.githubusercontent.com/ilhamVode/moonloader-pack/'..relative
     end
     local sep = url:find('?', 1, true) and '&' or '?'
     local token = tostring(os.time()) .. '_' .. tostring(math.floor(os.clock() * 1000000))
@@ -309,9 +312,9 @@ end
 local html, request
 local transfer,sequence=nil,0
 -- Some MoonLoader builds omit STATUS_ERROR. Never leave a failed download busy forever.
-local function download(url,tmp,callback)
+local function download(url,tmp,callback,timeout)
     sequence=sequence+1
-    local attempt={deadline=os.time()+90}
+    local attempt={deadline=os.time()+(timeout or 90)}
     transfer=attempt
     local destination=tmp..'.'..tostring(os.time())..'.'..sequence..'.'..tostring(math.random(10000,99999))
     local function finish(id,status)
@@ -1886,45 +1889,69 @@ function checkRemoteManifest(silent)
     end
 
     local tmp = tmp_dir .. '\\manifest_' .. tostring(os.time()) .. '_' .. tostring(math.floor(os.clock() * 1000000)) .. '.json'
-    download(cacheBustUrl(MANIFEST_URL), tmp, function(id, status)
-        if status == dl_status.STATUSEX_ENDDOWNLOAD then
-            checking = false
-            busy_text = ''
-            local ok, err = loadManifestFromFile(tmp, true)
-            if ok then
-                if type(manifest.manager) ~= 'table' or not manifest.manager.url or manifest.manager.url == '' then
-                    last_error = 'В manifest.json отсутствует manager.url — обновление менеджера невозможно.'
-                    msg(last_error, ERR)
-                end
-                if not copyFile(tmp, manifest_cache_path) then
+    local function fetchCatalog(revision)
+        download(cacheBustUrl(MANIFEST_URL, revision), tmp, function(id, status)
+            if status == dl_status.STATUSEX_ENDDOWNLOAD then
+                checking = false
+                busy_text = ''
+                local ok, err = loadManifestFromFile(tmp, true)
+                if ok then
+                    catalogRevision=revision
+                    if type(manifest.manager) ~= 'table' or not manifest.manager.url or manifest.manager.url == '' then
+                        last_error = 'В manifest.json отсутствует manager.url — обновление менеджера невозможно.'
+                        msg(last_error, ERR)
+                    end
+                    if not copyFile(tmp, manifest_cache_path) then
+                        os.remove(tmp)
+                        last_error='Не удалось сохранить каталог. Проверьте доступ к папке конфигурации.'
+                        next_remote_check_at=os.time()+REMOTE_RETRY_AFTER_ERROR
+                        msg(last_error,ERR)
+                        return
+                    end
                     os.remove(tmp)
-                    last_error='Не удалось сохранить каталог. Проверьте доступ к папке конфигурации.'
-                    next_remote_check_at=os.time()+REMOTE_RETRY_AFTER_ERROR
-                    msg(last_error,ERR)
-                    return
+                    using_cached_manifest = false
+                    last_manifest_error = ''
+                    last_error = ''
+                    next_remote_check_at = os.time() + REMOTE_CHECK_INTERVAL
+                    refreshLocalState()
+                    last_check_text = 'Последняя проверка: ' .. os.date('%d.%m.%Y %H:%M:%S')
+                    if not silent then
+                        msg('Манифест обновлен.', OK)
+                    end
+                else
+                    os.remove(tmp)
+                    handleManifestFailure(err or 'Не удалось прочитать свежий GitHub manifest', silent)
                 end
+            elseif status == -1 then
                 os.remove(tmp)
-                using_cached_manifest = false
-                last_manifest_error = ''
-                last_error = ''
-                next_remote_check_at = os.time() + REMOTE_CHECK_INTERVAL
-                refreshLocalState()
-                last_check_text = 'Последняя проверка: ' .. os.date('%d.%m.%Y %H:%M:%S')
-                if not silent then
-                    msg('Манифест обновлен.', OK)
-                end
-            else
-                os.remove(tmp)
-                handleManifestFailure(err or 'Не удалось прочитать свежий GitHub manifest', silent)
+                handleManifestFailure('Не удалось загрузить GitHub manifest.', silent)
             end
-        elseif status == -1 then
-            os.remove(tmp)
-            handleManifestFailure('Не удалось загрузить GitHub manifest.', silent)
+        end)
+    end
+
+    -- Resolve the branch once so all files match even when the branch CDN is stale.
+    local refFile=tmp..'.ref'
+    local refUrl='https://api.github.com/repos/ilhamVode/moonloader-pack/git/ref/heads/'..channel
+    download(cacheBustUrl(refUrl),refFile,function(_,status)
+        local revision
+        if status==dl_status.STATUSEX_ENDDOWNLOAD then
+            local f=io.open(refFile,'rb')
+            if f then
+                local raw=f:read(16384)
+                f:close()
+                local ok,ref=pcall(decodeJson,raw)
+                local obj=ok and type(ref)=='table' and ref.object
+                if type(obj)=='table' and obj.type=='commit' and type(obj.sha)=='string'
+                    and #obj.sha==40 and obj.sha:match('^%x+$') then revision=obj.sha end
+            end
         end
-    end)
+        os.remove(refFile)
+        fetchCatalog(revision)
+    end,8)
 end
 
 function handleManifestFailure(reason, silent)
+    catalogRevision=nil
     checking = false
     busy_text = ''
     last_manifest_error = tostring(reason or 'GitHub manifest временно недоступен.')
@@ -1994,7 +2021,7 @@ function updateManager()
     local tmp = tmp_dir .. '\\modio_manager.lua.download'
     local target = getManagerPath()
 
-    download(cacheBustUrl(manager.url), tmp, function(id, status)
+    download(cacheBustUrl(manager.url, catalogRevision), tmp, function(id, status)
         if status == dl_status.STATUSEX_ENDDOWNLOAD then
             if doesFileExist(tmp) then
                 if readScriptVersion(tmp)~=tostring(manager.version) or not loadfile(tmp) then
@@ -2044,7 +2071,7 @@ function installOrUpdate(item, mode)
     local tmp = tmp_dir .. '\\' .. item.file .. '.download'
     local target = getScriptPath(item)
 
-    download(cacheBustUrl(item.url), tmp, function(id, status)
+    download(cacheBustUrl(item.url, catalogRevision), tmp, function(id, status)
         if status == dl_status.STATUSEX_ENDDOWNLOAD then
             if doesFileExist(tmp) then
                 local ok, err = replaceFile(tmp, target)

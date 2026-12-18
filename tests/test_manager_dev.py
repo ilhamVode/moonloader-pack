@@ -100,4 +100,19 @@ with tempfile.TemporaryDirectory() as folder:
     assert(call('purge',forbidden)=='ok')
     for _,s in ipairs(forbidden)do assert(not doesFileExist(getScriptPath(s))) end
     """)
+    def fetch_revision(url, dst, callback):
+        if 'api.github.com' in url:
+            Path(dst).write_text(json.dumps(dict(object=dict(type='commit',sha='a'*40))))
+        else:
+            assert ('/'+'a'*40+'/manifest.json?') in url
+            Path(dst).write_bytes((root/'manifest.json').read_bytes())
+        callback(0,58)
+    lua.globals().downloadUrlToFile=fetch_revision
+    lua.execute(code + r"""
+    html={reply=function(s)result=s end}
+    assert(not submit({op='refresh'}))
+    processRequest()
+    assert(result=='ok' and catalogRevision==string.rep('a',40))
+    assert(cacheBustUrl(manifest.manager.url,catalogRevision):find('/'..catalogRevision..'/modio_manager.lua?',1,true))
+    """)
 print('Manager tests passed')
