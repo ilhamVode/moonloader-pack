@@ -23,8 +23,24 @@ local random=ffi.load('advapi32')
 local expected,requestToken
 if not doesFileExist(exe) or not doesFileExist(dir..'\\game.cjs') then error('Missing HTML runtime') end
 local active,server,peer,texture,token,started,auth
+local overlay,closing,shownAt,closeAlpha,dragX,dragY
+local function smooth(t)
+    t=math.max(0,math.min(1,t))
+    return t*t*(3-2*t)
+end
+local function opacity(now)
+    if closing then return closeAlpha*(1-smooth((now-closing)/0.19)) end
+    return smooth((now-(shownAt or started))/0.21)
+end
+local function fadeClose()
+    if closing then return end
+    local now=socket.gettime()
+    closeAlpha=opacity(now)
+    closing=now
+    dragX,dragY=nil,nil
+end
 local w,h,rx,tx,lastX,lastY,pressed
-local x,y,dragX,dragY,view,lock,unlock,release
+local x,y,view,lock,unlock,release
 local locked,rect=ffi.new('MirrorLock[1]'),ffi.new('MirrorRect[1]')
 local function method(obj,index,ctype)
     return ffi.cast(ctype,ffi.cast('void***',obj)[0][index])
@@ -76,7 +92,8 @@ local function close(reason)
     if reason then info(reason) end
 end
 local function start()
-    if active then close();return end
+    if active then fadeClose();return end
+    overlay,closing,shownAt,pressed=false,nil,nil,false
     local sx,sy=getScreenResolution()
     w=math.floor(math.min(1672,sx*0.93))
     h=math.floor(math.min(941,sy*0.90))
@@ -131,6 +148,12 @@ local function pump()
     if err=='closed' then return close() end
     rx=rx..(s or part or '')
     if not s then return end
+    if not expected and (rx=='@overlay:visible' or rx=='@overlay:hidden ') then
+        overlay=rx=='@overlay:visible'
+        dragX,dragY=nil,nil
+        rx=''
+        return
+    end
     if expected then
         local ok,payload=pcall(decodeJson,rx)
         rx='';expected=nil
@@ -158,7 +181,11 @@ addEventHandler('onWindowMessage',function(msg,k)
     end
     if not active then return end
     if msg==256 then
-        if k==27 then esc=true;close()
+        if k==27 then
+            if not esc then
+                if overlay then send('key Escape') else fadeClose() end
+            end
+            esc=true
         elseif keys[k] then send('key '..keys[k])
         elseif isKeyDown(17) and (k==65 or k==70) then send('key '..string.char(k)..' ctrl') end
     elseif msg==258 and k>=32 and k~=127 then
@@ -167,10 +194,10 @@ addEventHandler('onWindowMessage',function(msg,k)
     end
     if msg==256 or msg==257 or msg==258 then consumeWindowMessage(true,true) end
 end)
-local function loading(x,y)
+local function loading(x,y,alpha)
     local draw=imgui.GetWindowDrawList()
     local vec=imgui.ImVec2
-    local function tint(r,g,b) return imgui.ColorConvertFloat4ToU32(imgui.ImVec4(r,g,b,1)) end
+    local function tint(r,g,b) return imgui.ColorConvertFloat4ToU32(imgui.ImVec4(r,g,b,alpha)) end
     draw:AddRectFilled(vec(x,y),vec(x+w,y+h),tint(.055,.061,.112),16,0)
     local cx,cy=x+w/2,y+h/2
     local violet=tint(.46,.29,.96)
@@ -184,7 +211,9 @@ local function loading(x,y)
     local function caption(text,dy,scale)
         imgui.SetWindowFontScale(scale)
         imgui.SetCursorPos(vec((w-imgui.CalcTextSize(text).x)/2,h/2+dy))
+        imgui.PushStyleVarFloat(imgui.StyleVar.Alpha,math.max(alpha,0.001))
         imgui.TextUnformatted(text)
+        imgui.PopStyleVar(1)
     end
     caption('Modio Manager',-10,1.45)
     caption('Загружаем каталог скриптов…',23,1)
@@ -196,16 +225,22 @@ local flags=bit.bor(imgui.WindowFlags.NoDecoration,imgui.WindowFlags.NoMove,
     imgui.WindowFlags.NoSavedSettings,imgui.WindowFlags.NoScrollWithMouse)
 local frame=imgui.OnFrame(function() return active==true end,function()
     if not active then return end
-    pump()
+    -- Fade a frozen composite so text, icons and panels leave together.
+    local now=socket.gettime()
+    if closing and now-closing>=0.19 then close();return end
+    if not closing then pump() end
     if not active then return end
+    if texture~=nil and not shownAt and not closing then shownAt=now end
+    local alpha=opacity(now)
     local sx,sy=getScreenResolution()
     local p=imgui.GetMousePos()
     local mx,my=math.floor(p.x),math.floor(p.y)
     local a,b=mx-x,my-y
     local head=w<=750 and 62 or math.max(70,math.min(88,h*0.086))
     local inside=a>=0 and b>=0 and a<w and b<h
-    if imgui.IsMouseClicked(0) and inside and b<head then
-        if a>=w-52 and a<w-12 and math.abs(b-head/2)<=20 then close();return end
+    if not closing and overlay and not inside and imgui.IsMouseClicked(0) then send('key Escape') end
+    if not closing and not overlay and imgui.IsMouseClicked(0) and inside and b<head then
+        if a>=w-52 and a<w-12 and math.abs(b-head/2)<=20 then fadeClose() end
         if a<w-(w>750 and 312 or 104) then dragX,dragY=a,b end
     end
     if dragX then
@@ -215,15 +250,21 @@ local frame=imgui.OnFrame(function() return active==true end,function()
     x=math.max(0,math.min(x,sx-w));y=math.max(0,math.min(y,sy-h))
     imgui.SetNextWindowPos(imgui.ImVec2(x,y))
     imgui.SetNextWindowSize(imgui.ImVec2(w,h))
-    imgui.PushStyleVarFloat(imgui.StyleVar.Alpha,1)
+    imgui.PushStyleVarFloat(imgui.StyleVar.Alpha,texture~=nil and 1 or math.max(alpha,0.001))
     imgui.PushStyleVarVec2(imgui.StyleVar.WindowPadding,imgui.ImVec2(0,0))
     imgui.PushStyleVarFloat(imgui.StyleVar.WindowBorderSize,0)
     imgui.SetNextWindowBgAlpha(0)
     imgui.Begin('##modiohtml',nil,flags)
     if texture~=nil then
+        -- A quick dismissal during the opening blend also fades the loader.
+        local blend=closing and closeAlpha or alpha
+        if blend<1 then
+            local remaining=closing and (1-smooth((now-closing)/0.19)) or 1
+            loading(x,y,(1-blend)*remaining)
+        end
         imgui.SetCursorPos(imgui.ImVec2(0,0))
-        imgui.Image(texture,imgui.ImVec2(w,h))
-        if not dragX then
+        imgui.Image(texture,imgui.ImVec2(w,h),imgui.ImVec2(0,0),imgui.ImVec2(1,1),imgui.ImVec4(1,1,1,alpha))
+        if not dragX and not closing then
             local pos=' '..a..' '..b
             if a~=lastX or b~=lastY then send('mouseMove'..pos);lastX=a;lastY=b end
             if inside and imgui.IsMouseClicked(0) then send('mouseDown'..pos);pressed=true end
@@ -232,7 +273,7 @@ local frame=imgui.OnFrame(function() return active==true end,function()
             if inside and wheel~=0 then send('mouseWheel'..pos..' '..math.floor(wheel*95)) end
         end
     else
-        loading(x,y)
+        loading(x,y,alpha)
     end
     imgui.End()
     imgui.PopStyleVar(3)

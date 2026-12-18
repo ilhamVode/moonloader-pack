@@ -303,15 +303,13 @@ function openJournal(type) {
     '<div class="journal-caption">' +
       icon("clock") +
       (per ? "История версий" : "Modio Manager · " + esc(ver(data.manager))) +
-      '</div><div id="feed"></div>',
-  );
-  swap(
-    $("#feed"),
-    timeline(
-      per ? selected.changelog : data.releases,
-      false,
-      per ? (selected.installed ? selected.local : null) : data.manager,
-    ),
+      '</div><div id="feed"><div class="pane">' +
+      timeline(
+        per ? selected.changelog : data.releases,
+        false,
+        per ? (selected.installed ? selected.local : null) : data.manager,
+      ) +
+      "</div></div>",
   );
 }
 function newsPage() {
@@ -457,7 +455,7 @@ function updateSummary() {
 }
 async function perform(op, chosen = []) {
   if (working) return;
-  if (dialog.open) dialog.close();
+  if (dialog.open) await closeDialog();
   if (!inGame && op === "refresh") return sync(true);
   working = true;
   document.body.classList.add("working");
@@ -465,7 +463,9 @@ async function perform(op, chosen = []) {
   button.disabled = true;
   const previous = button.innerHTML;
   let synced = false;
-  if (op === "refresh") button.innerHTML = icon("refresh") + "Проверяю…";
+  if (op === "refresh" || op === "manager")
+    button.innerHTML =
+      icon("refresh") + (op === "manager" ? "Обновляю…" : "Проверяю…");
   try {
     const result = await request(op, chosen);
     synced = await sync();
@@ -576,7 +576,62 @@ function notify(t, command) {
     command ? 1750 : 3000,
   );
 }
-function modal(title, body) {
+// Keep the entire surface mounted while the frame, content and backdrop fade.
+const drawer = $("article");
+const compact = matchMedia("(max-width: 1050px)");
+let closing = null;
+let outsideDown = false;
+let overlayVisible = false;
+function reportOverlay() {
+  const visible = dialog.open || drawer.classList.contains("open");
+  if (!inGame || visible === overlayVisible) return;
+  overlayVisible = visible;
+  request("overlay", [], visible ? "show" : "hide").catch(() => {});
+}
+function setDrawer(open) {
+  drawer.classList.toggle("open", open && compact.matches);
+  reportOverlay();
+}
+compact.addEventListener("change", () => setDrawer(false));
+$(".drawer-shade").onclick = () => setDrawer(false);
+function closeDialog(replace = false) {
+  if (closing) return closing;
+  if (!dialog.open) return Promise.resolve();
+  outsideDown = false;
+  dialog.classList.add(replace ? "switching" : "closing");
+  const effects = dialog.getAnimations().map((a) => a.finished);
+  closing = Promise.allSettled(effects).then(() => {
+    if (!replace) dialog.close();
+    dialog.classList.remove("closing", "switching");
+    closing = null;
+    reportOverlay();
+  });
+  return closing;
+}
+dialog.oncancel = (event) => {
+  event.preventDefault();
+  closeDialog();
+};
+function outside(event) {
+  if (event.target !== dialog) return false;
+  const r = dialog.getBoundingClientRect();
+  return (
+    event.clientX < r.left ||
+    event.clientX >= r.right ||
+    event.clientY < r.top ||
+    event.clientY >= r.bottom
+  );
+}
+dialog.onpointerdown = (event) => {
+  outsideDown = event.button === 0 && outside(event);
+};
+dialog.onclick = (event) => {
+  if (outsideDown && outside(event)) closeDialog();
+  outsideDown = false;
+};
+async function modal(title, body) {
+  if (closing) return;
+  if (dialog.open) await closeDialog(true);
   dialog.innerHTML =
     '<div class="heading"><h2>' +
     title +
@@ -584,8 +639,10 @@ function modal(title, body) {
     btn("close", "x", "Закрыть") +
     "</div>" +
     body;
-  dialog.showModal();
-  enter(dialog);
+  dialog.scrollTop = 0;
+  if (!dialog.open) dialog.showModal();
+  else dialog.querySelector("button")?.focus({ preventScroll: true });
+  reportOverlay();
 }
 async function sync(manual = false) {
   const b = $("[data-do=sync]");
@@ -616,9 +673,19 @@ async function sync(manual = false) {
         hour: "2-digit",
         minute: "2-digit",
       });
+    const available = Boolean(
+      data.available && data.manager !== data.available,
+    );
+    b.classList.toggle("update-ready", available);
+    b.setAttribute(
+      "aria-label",
+      available
+        ? "Обновить менеджер до " + ver(data.available)
+        : "Проверить обновления",
+    );
     b.innerHTML =
-      icon("refresh") +
-      (data.available && data.manager !== data.available
+      icon(available ? "download" : "refresh") +
+      (available
         ? "Обновить до " + esc(ver(data.available))
         : "Проверить обновления");
     render();
@@ -640,7 +707,9 @@ function status(s) {
   if (s.installed && !outdated(s))
     return '<span class="ok">' + icon("circle-check") + "Установлен</span>";
   return (
-    '<button class="primary" data-do="try">' +
+    '<button class="primary' +
+    (outdated(s) ? " update-ready" : "") +
+    '" data-do="try">' +
     (outdated(s)
       ? icon("refresh") + "Обновить"
       : icon("download") + "Установить") +
@@ -656,7 +725,11 @@ function render() {
   document.querySelectorAll("nav [data-tab]").forEach((button, i) => {
     button.classList.toggle("active", tab === i);
     button.setAttribute("aria-pressed", String(tab === i));
-    if (i) setText(button.querySelector("b"), base.filter(groups[i]).length);
+    if (i) {
+      const count = base.filter(groups[i]).length;
+      setText(button.querySelector("b"), count);
+      button.classList.toggle("has-updates", i === 2 && count > 0);
+    }
   });
   const news = tab === 4;
   document.body.classList.toggle("reading", news);
@@ -785,7 +858,7 @@ function detail() {
   const s = selected,
     a = $("article");
   if (!s) {
-    a.classList.remove("open");
+    setDrawer(false);
     swap(
       a,
       '<div class="empty">' +
@@ -859,7 +932,9 @@ function detail() {
     '<div class="actions">' +
     (s.status === "broken"
       ? status(s)
-      : '<button data-do="try" class="primary">' +
+      : '<button data-do="try" class="primary' +
+        (outdated(s) ? " update-ready" : "") +
+        '">' +
         (s.installed
           ? icon("refresh") + (outdated(s) ? "Обновить" : "Переустановить")
           : icon("download") + "Установить") +
@@ -889,6 +964,7 @@ function settings() {
   );
 }
 document.onclick = async (e) => {
+  if (closing) return;
   const b = e.target.closest("button");
   if (b?.hasAttribute("data-choice")) return;
   if (!b) return;
@@ -915,9 +991,9 @@ document.onclick = async (e) => {
     case "settings":
       return settings();
     case "close":
-      return dialog.close();
+      return closeDialog();
     case "back":
-      return $("article").classList.remove("open");
+      return setDrawer(false);
     case "reset":
       tab = 0;
       $("#author").checked = false;
@@ -930,7 +1006,7 @@ document.onclick = async (e) => {
       page++;
       break;
     case "select":
-      $("article").classList.add("open");
+      setDrawer(true);
       if (inGame && s.fresh)
         request("seen", [s])
           .then((result) => {
@@ -1012,12 +1088,17 @@ search.oninput = () => {
   render();
 };
 document.onkeydown = (e) => {
+  if (e.key === "Escape") {
+    e.preventDefault();
+    if (dialog.open) closeDialog();
+    else setDrawer(false);
+    return;
+  }
   if (dialog.open) return;
-  if (e.key === "Escape") $("article").classList.remove("open");
   if (tab === 4) return;
   if ((e.ctrlKey || e.metaKey) && e.code === "KeyF") {
     e.preventDefault();
-    $("article").classList.remove("open");
+    setDrawer(false);
     search.focus();
     search.select();
   }
@@ -1046,9 +1127,10 @@ if (location.hostname === "modio.local") {
         ).join(""),
       );
       dialog.querySelectorAll("[data-choice]").forEach((button) => {
-        button.onclick = () => {
+        button.onclick = async () => {
+          if (closing) return;
+          await closeDialog();
           select.selectedIndex = Number(button.dataset.choice);
-          dialog.close();
           select.dispatchEvent(new Event("change", { bubbles: true }));
         };
       });

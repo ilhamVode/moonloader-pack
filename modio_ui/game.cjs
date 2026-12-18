@@ -188,6 +188,13 @@ app
       ) {
         try {
           const body = await req.json();
+          if (body.op === "overlay") {
+            // One-way state frame, independent of pending install/refresh requests.
+            conn.write(
+              body.command === "show" ? "@overlay:visible" : "@overlay:hidden ",
+            );
+            return new Response("ok");
+          }
           if (body.op === "copy") {
             const cmd = body.command;
             if (
