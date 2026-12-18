@@ -31,6 +31,8 @@ with tempfile.TemporaryDirectory() as folder:
         os.remove=function(p)return remove(native(p))end
     end
     function noop() end
+    wait=noop
+    lua_thread={create=function(fn) deferred=fn end}
     script_name=noop;script_author=noop;script_version=noop;script_properties=noop
     function thisScript() return {filename=currentFile} end
     package.loaded['lib.moonloader']={}
@@ -111,6 +113,9 @@ with tempfile.TemporaryDirectory() as folder:
     lua.execute(code + r"""
     html={reply=function(s)result=s end}
     assert(not submit({op='refresh'}))
+    processRequest()
+    assert(checking and deferred)
+    deferred()
     processRequest()
     assert(result=='ok' and catalogRevision==string.rep('a',40))
     assert(cacheBustUrl(manifest.manager.url,catalogRevision):find('/'..catalogRevision..'/modio_manager.lua?',1,true))
