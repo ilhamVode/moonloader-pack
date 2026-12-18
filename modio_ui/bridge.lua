@@ -23,13 +23,20 @@ local random=ffi.load('advapi32')
 local expected,requestToken
 if not doesFileExist(exe) or not doesFileExist(dir..'\\game.cjs') then error('Missing HTML runtime') end
 local active,server,peer,texture,token,started,auth
+local EXIT_TIME,WINDOW_TIME=0.23,0.25
+local previous,blendStart
+-- Immediate motion, constant middle speed and a short ease-out.
+local function remaining(t)
+    t=math.max(0,math.min(1,t))
+    return (1-t)*(1-0.38*t)
+end
 local overlay,closing,shownAt,closeAlpha,dragX,dragY
 local function smooth(t)
     t=math.max(0,math.min(1,t))
     return t*t*(3-2*t)
 end
 local function opacity(now)
-    if closing then return closeAlpha*(1-smooth((now-closing)/0.19)) end
+    if closing then return closeAlpha*remaining((now-closing)/WINDOW_TIME) end
     return smooth((now-(shownAt or started))/0.21)
 end
 local function fadeClose()
@@ -45,19 +52,23 @@ local locked,rect=ffi.new('MirrorLock[1]'),ffi.new('MirrorRect[1]')
 local function method(obj,index,ctype)
     return ffi.cast(ctype,ffi.cast('void***',obj)[0][index])
 end
--- Direct3D 9 COM methods. One exact-sized A8R8G8B8 managed texture, one mip.
+-- Reuse two full-size textures. Only the new surface receives CPU uploads.
+local function createTexture()
+    local dev=ffi.cast('void*',getD3DDevicePtr())
+    if dev==nil then return nil end
+    local dst=ffi.new('void*[1]')
+    local create=method(dev,23,'MirrorCreate')
+    if create(dev,w,h,1,0,21,1,dst,nil)~=0 or dst[0]==nil then return nil end
+    return dst[0]
+end
 local function initSurface()
     local handle=ffi.C.OpenFileMappingA(4,0,'Local\\ModioFrame'..token)
     if handle==nil then return false end
     view=ffi.cast('unsigned char*',ffi.C.MapViewOfFile(handle,4,0,0,w*h*4))
     ffi.C.CloseHandle(handle)
     if view==nil then return false end
-    local dev=ffi.cast('void*',getD3DDevicePtr())
-    if dev==nil then return false end
-    local dst=ffi.new('void*[1]')
-    local create=method(dev,23,'MirrorCreate')
-    if create(dev,w,h,1,0,21,1,dst,nil)~=0 or dst[0]==nil then return false end
-    texture=dst[0]
+    texture=createTexture()
+    if texture==nil then return false end
     lock=method(texture,19,'MirrorLockFn')
     unlock=method(texture,20,'MirrorUnlockFn')
     release=method(texture,2,'MirrorRelease')
@@ -87,6 +98,8 @@ local function close(reason)
     if peer then peer:close();peer=nil end
     if server then server:close();server=nil end
     if texture~=nil then release(texture);texture=nil end
+    if previous~=nil then release(previous);previous=nil end
+    blendStart=nil
     if view~=nil then ffi.C.UnmapViewOfFile(view);view=nil end
     dragX,dragY=nil,nil
     if reason then info(reason) end
@@ -128,7 +141,7 @@ local function flush()
     end
 end
 -- Only one frame is in flight. Never wait for a network read in the game loop.
-local function pump()
+local function pump(afterControl)
     if not texture and socket.gettime()-started>20 then return close('Нет ответа от окна. Откройте менеджер повторно.') end
     if not peer then
         peer=server:accept()
@@ -152,6 +165,8 @@ local function pump()
         overlay=rx=='@overlay:visible'
         dragX,dragY=nil,nil
         rx=''
+        -- Drain an already queued paint without an extra game-frame delay.
+        if not afterControl then pump(true) end
         return
     end
     if expected then
@@ -165,6 +180,18 @@ local function pump()
         expected=tonumber(rx:sub(2));rx=''
         if expected<1 or expected>16384 then return close() end
         return
+    end
+    -- A tilde marks a complete replacement frame. Keep the old surface
+    -- untouched so all its elements fade together at the game's frame rate.
+    if rx:sub(1,1)=='~' then
+        rx='0'..rx:sub(2)
+        if texture~=nil and rx==string.format('00000000%04d%04d',w,h) then
+            previous=previous or createTexture()
+            if previous~=nil then
+                previous,texture=texture,previous
+                blendStart=socket.gettime()
+            end
+        end
     end
     if not rx:match('^%d+$') or not upload(tonumber(rx:sub(1,4)),tonumber(rx:sub(5,8)),
             tonumber(rx:sub(9,12)),tonumber(rx:sub(13,16))) then
@@ -227,8 +254,11 @@ local frame=imgui.OnFrame(function() return active==true end,function()
     if not active then return end
     -- Fade a frozen composite so text, icons and panels leave together.
     local now=socket.gettime()
-    if closing and now-closing>=0.19 then close();return end
-    if not closing then pump() end
+    if closing and now-closing>=WINDOW_TIME then close();return end
+    if not closing then
+        pump()
+        now=socket.gettime()
+    end
     if not active then return end
     if texture~=nil and not shownAt and not closing then shownAt=now end
     local alpha=opacity(now)
@@ -259,11 +289,19 @@ local frame=imgui.OnFrame(function() return active==true end,function()
         -- A quick dismissal during the opening blend also fades the loader.
         local blend=closing and closeAlpha or alpha
         if blend<1 then
-            local remaining=closing and (1-smooth((now-closing)/0.19)) or 1
-            loading(x,y,(1-blend)*remaining)
+            local loaderAlpha=closing and remaining((now-closing)/WINDOW_TIME) or 1
+            loading(x,y,(1-blend)*loaderAlpha)
         end
         imgui.SetCursorPos(imgui.ImVec2(0,0))
         imgui.Image(texture,imgui.ImVec2(w,h),imgui.ImVec2(0,0),imgui.ImVec2(1,1),imgui.ImVec4(1,1,1,alpha))
+        if blendStart then
+            local t=((closing or now)-blendStart)/EXIT_TIME
+            if t>=1 then blendStart=nil
+            else
+                imgui.SetCursorPos(imgui.ImVec2(0,0))
+                imgui.Image(previous,imgui.ImVec2(w,h),imgui.ImVec2(0,0),imgui.ImVec2(1,1),imgui.ImVec4(1,1,1,alpha*remaining(t)))
+            end
+        end
         if not dragX and not closing then
             local pos=' '..a..' '..b
             if a~=lastX or b~=lastY then send('mouseMove'..pos);lastX=a;lastY=b end

@@ -3,7 +3,7 @@
   "name": "ModioZodio MoonLoader Pack",
   "owner": "ModioZodio",
   "homepage": "https://github.com/ilhamVode/moonloader-pack",
-  "updated_at": "2026-12-19 MSK (Modio Manager 1.10.3)",
+  "updated_at": "2026-12-19 MSK (Modio Manager 1.10.4)",
   "notes": "Менеджер MoonLoader-скриптов для Arizona RP: установка, обновление и удаление прямо из игры без ручного поиска файлов.",
   "news": [
     {
@@ -144,10 +144,18 @@
   ],
   "manager": {
     "file": "modio_manager.lua",
-    "version": "1.10.3",
+    "version": "1.10.4",
     "updated_at": "2026-12-19",
     "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/modio_manager.lua",
     "changelog": [
+      {
+        "version": "1.10.4",
+        "date": "2026-12-19",
+        "changes": [
+          "Все дополнительные окна и боковые карточки закрываются плавно за 230 мс. Основное окно закрывается за 250 мс.",
+          "При проверке обновлений значок плавно смещается к центру кнопки и возвращается обратно."
+        ]
+      },
       {
         "version": "1.10.3",
         "date": "2026-12-19",

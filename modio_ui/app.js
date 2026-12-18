@@ -453,6 +453,79 @@ function updateSummary() {
     ? "Доступно обновлений скриптов — " + count
     : "Новых обновлений нет";
 }
+// Move the existing icon from its current screen position, even on a fast reply.
+// Rotation lives on the child SVG so it cannot override the horizontal motion.
+function syncButton(progress = "") {
+  const button = $("[data-do=sync]");
+  const mark = button.querySelector(".sync-mark");
+  const label = button.querySelector(".sync-label");
+  const available = !!(data?.available && data.manager !== data.available);
+  const text =
+    progress ||
+    (available ? "Обновить до " + ver(data.available) : "Проверить обновления");
+  if (label.textContent === text) return;
+  const start = mark.getBoundingClientRect().left;
+  const arrow = mark.querySelector(".refresh");
+  if (motionOK && (progress || button.classList.contains("checking"))) {
+    // Preserve the current rotation when the response interrupts the spin.
+    const matrix = new DOMMatrixReadOnly(
+      getComputedStyle(arrow).transform === "none"
+        ? undefined
+        : getComputedStyle(arrow).transform,
+    );
+    const angle = (Math.atan2(matrix.b, matrix.a) * 180) / Math.PI;
+    arrow
+      .getAnimations()
+      .filter((a) => a.id === "sync-spin")
+      .forEach((a) => a.cancel());
+    const end = progress ? angle + 360 : angle > 0 ? 360 : 0;
+    arrow.animate(
+      [
+        { transform: "rotate(" + angle + "deg)" },
+        { transform: "rotate(" + end + "deg)" },
+      ],
+      progress
+        ? { id: "sync-spin", duration: 950, iterations: Infinity }
+        : {
+            id: "sync-spin",
+            duration: Math.max(180, (end - angle) * 1.5),
+            easing: "ease-out",
+          },
+    );
+  }
+  mark.getAnimations().forEach((a) => a.cancel());
+  button.classList.toggle("update-ready", available && !progress);
+  button.classList.toggle("checking", !!progress);
+  button.setAttribute("aria-busy", String(!!progress));
+  button.setAttribute(
+    "aria-label",
+    !progress && available
+      ? "Обновить менеджер до " + ver(data.available)
+      : text,
+  );
+  label.textContent = text;
+  const offset = start - mark.getBoundingClientRect().left;
+  if (motionOK && Math.abs(offset) > 0.5) {
+    tween(
+      mark,
+      [
+        { transform: "translateX(" + offset + "px)" },
+        { transform: "translateX(0)" },
+      ],
+      300,
+    );
+    label.getAnimations().forEach((a) => a.cancel());
+    tween(
+      label,
+      [
+        { opacity: 0, transform: "translateX(" + offset * 0.32 + "px)" },
+        { opacity: 1, transform: "translateX(0)" },
+      ],
+      220,
+      55,
+    );
+  }
+}
 async function perform(op, chosen = []) {
   if (working) return;
   if (dialog.open) await closeDialog();
@@ -461,11 +534,9 @@ async function perform(op, chosen = []) {
   document.body.classList.add("working");
   const button = $("[data-do=sync]");
   button.disabled = true;
-  const previous = button.innerHTML;
   let synced = false;
   if (op === "refresh" || op === "manager")
-    button.innerHTML =
-      icon("refresh") + (op === "manager" ? "Обновляю…" : "Проверяю…");
+    syncButton(op === "manager" ? "Обновляю…" : "Проверяю…");
   try {
     const result = await request(op, chosen);
     synced = await sync();
@@ -484,7 +555,7 @@ async function perform(op, chosen = []) {
   } catch {
     notify(errors.error);
   } finally {
-    if (!synced) button.innerHTML = previous;
+    if (!synced) syncButton();
     working = false;
     button.disabled = false;
     document.body.classList.remove("working");
@@ -580,7 +651,10 @@ function notify(t, command) {
 const drawer = $("article");
 const compact = matchMedia("(max-width: 1050px)");
 let closing = null;
-let outsideDown = false;
+// Arm the texture swap before Chromium paints the next scene.
+function armFade() {
+  return request("overlay", [], "fade").catch(() => {});
+}
 let overlayVisible = false;
 function reportOverlay() {
   const visible = dialog.open || drawer.classList.contains("open");
@@ -588,16 +662,30 @@ function reportOverlay() {
   overlayVisible = visible;
   request("overlay", [], visible ? "show" : "hide").catch(() => {});
 }
-function setDrawer(open) {
+async function setDrawer(open) {
+  if (!open && drawer.classList.contains("open") && inGame && motionOK)
+    await armFade();
   drawer.classList.toggle("open", open && compact.matches);
   reportOverlay();
 }
 compact.addEventListener("change", () => setDrawer(false));
-$(".drawer-shade").onclick = () => setDrawer(false);
+$(".drawer-shade").onpointerdown = (event) => {
+  if (event.button === 0) {
+    event.preventDefault();
+    setDrawer(false);
+  }
+};
 function closeDialog(replace = false) {
   if (closing) return closing;
   if (!dialog.open) return Promise.resolve();
-  outsideDown = false;
+  if (inGame && motionOK) {
+    closing = armFade().then(() => {
+      if (!replace) dialog.close();
+      closing = null;
+      reportOverlay();
+    });
+    return closing;
+  }
   dialog.classList.add(replace ? "switching" : "closing");
   const effects = dialog.getAnimations().map((a) => a.finished);
   closing = Promise.allSettled(effects).then(() => {
@@ -623,11 +711,13 @@ function outside(event) {
   );
 }
 dialog.onpointerdown = (event) => {
-  outsideDown = event.button === 0 && outside(event);
-};
-dialog.onclick = (event) => {
-  if (outsideDown && outside(event)) closeDialog();
-  outsideDown = false;
+  if (
+    event.button !== 0 ||
+    (!outside(event) && !event.target.closest('[data-do="close"]'))
+  )
+    return;
+  event.preventDefault();
+  closeDialog();
 };
 async function modal(title, body) {
   if (closing) return;
@@ -673,21 +763,7 @@ async function sync(manual = false) {
         hour: "2-digit",
         minute: "2-digit",
       });
-    const available = Boolean(
-      data.available && data.manager !== data.available,
-    );
-    b.classList.toggle("update-ready", available);
-    b.setAttribute(
-      "aria-label",
-      available
-        ? "Обновить менеджер до " + ver(data.available)
-        : "Проверить обновления",
-    );
-    b.innerHTML =
-      icon(available ? "download" : "refresh") +
-      (available
-        ? "Обновить до " + esc(ver(data.available))
-        : "Проверить обновления");
+    syncButton();
     render();
     if (manual) notify("Локальные версии сверены с каталогом.");
     if (inGame) {

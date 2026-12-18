@@ -764,7 +764,7 @@ dialog p,
   aside:before,
   .preview,
   header small,
-  header button.primary:not(:disabled) svg + span,
+  header .sync-label,
   footer label {
     display: none;
   }
@@ -1498,12 +1498,30 @@ dialog:has(.risk-panel) {
   font: 1em monospace;
   line-height: 1.8;
 }
-.working [data-do="sync"] .refresh {
-  animation: spin 0.9s linear infinite;
+.sync-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
 }
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
+.sync-mark svg {
+  grid-area: 1/1;
+  transition: opacity 0.18s ease;
+}
+.sync-mark .download,
+.update-ready .sync-mark .refresh {
+  opacity: 0;
+}
+.update-ready .sync-mark .download {
+  opacity: 1;
+}
+header [data-do="sync"].checking {
+  opacity: 1;
+  cursor: progress;
+}
+@media (min-width: 751px) {
+  header [data-do="sync"] {
+    width: 248px;
+    flex: none;
   }
 }
 @media (max-width: 1050px) {
@@ -1829,13 +1847,16 @@ body button.primary.update-ready:not(:disabled):hover {
   dialog[open]:is(.closing, .switching) {
     opacity: 0;
     transform: translateY(5px) scale(0.99);
-    transition-duration: 175ms;
+    transition:
+      opacity 230ms linear,
+      transform 230ms ease-out;
   }
   dialog[open].switching {
-    transition-duration: 125ms;
+    transition-duration: 160ms;
   }
   dialog[open].closing::backdrop {
     opacity: 0;
+    transition: opacity 230ms linear;
   }
   @starting-style {
     dialog[open] {
@@ -1893,4 +1914,12 @@ nav .has-updates b {
   background: #79efd2;
   color: #092c28;
   box-shadow: 0 0 12px #3ae6b634;
+}
+
+/* In the game the old surface is composited by DirectX, including its shade. */
+@media (max-width: 1050px) {
+  .in-game article:not(.open),
+  .in-game:not(:has(article.open)) .drawer-shade {
+    transition: none;
+  }
 }
