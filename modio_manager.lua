@@ -1,4 +1,4 @@
-local MANAGER_VERSION = '1.10.0'
+local MANAGER_VERSION = '1.10.1'
 local parallel = thisScript().filename:lower() == 'modio_mirror.lua'
 local LAYOUT_FIX_BUILD = 'fixed-scroll-layout-2026-06-16-v4'
 
@@ -21,7 +21,7 @@ function u8:decode(text)
     end))
 end
 -- BEGIN INSTALL
-local uiHash='926ac4ea8525d86f602bd57587e3ce35cc0fdb9b878a1bee9aa406e13fa18f88'
+local uiHash='9b11b06dfc6918a5147ce101cc110a6e6ecc77d9f993f08a2656eb65500debaa'
 local runtime=(os.getenv('LOCALAPPDATA') or '')..'\\ModioMirror\\runtime\\node_modules\\'
 local function ready()
     local marker=io.open(uiDir..'\\ready','r')
@@ -45,7 +45,7 @@ if not ready() then
 $ErrorActionPreference='Stop'
 $root=(Get-Location).Path
 [Environment]::CurrentDirectory=$root
-$ui=Join-Path $root 'modio_ui_1.10.0'
+$ui=Join-Path $root 'modio_ui_1.10.1'
 $modules=Join-Path $env:LOCALAPPDATA 'ModioMirror\runtime\node_modules'
 $work=Join-Path $env:TEMP ('modio-'+[guid]::NewGuid())
 $lock=New-Object System.Threading.Mutex($false,'Local\ModioInstall')
@@ -70,8 +70,8 @@ try{
     [IO.Directory]::CreateDirectory($work)|Out-Null
     $bundle=Join-Path $work 'ui'
     $base='https://raw.githubusercontent.com/ilhamVode/moonloader-pack/'
-    $zip='/dist/modio-ui-1.10.0.zip'
-    $hash='926ac4ea8525d86f602bd57587e3ce35cc0fdb9b878a1bee9aa406e13fa18f88'
+    $zip='/dist/modio-ui-1.10.1.zip'
+    $hash='9b11b06dfc6918a5147ce101cc110a6e6ecc77d9f993f08a2656eb65500debaa'
     try{Fetch ($base+'@CHANNEL@'+$zip) $hash $bundle}
     catch{Fetch ($base+'dev'+$zip) $hash $bundle}
     if(!(Test-Path 'lib\mimgui\init.lua') -or !(Test-Path 'lib\mimgui\cimguidx9.dll')){
