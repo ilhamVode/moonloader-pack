@@ -1,4 +1,4 @@
-local MANAGER_VERSION = '1.10.4'
+local MANAGER_VERSION = '1.10.5'
 local parallel = thisScript().filename:lower() == 'modio_mirror.lua'
 local LAYOUT_FIX_BUILD = 'fixed-scroll-layout-2026-06-16-v4'
 
@@ -10,7 +10,7 @@ script_properties('work-in-pause')
 require 'lib.moonloader'
 
 local channel=parallel and 'dev' or 'main'
-local uiDir=getWorkingDirectory()..'\\modio_ui_'..MANAGER_VERSION
+local uiDir=getWorkingDirectory()..(parallel and '\\modio_mirror' or '\\modio_ui')
 local u8={}
 function u8:decode(text)
     return (text:gsub('[\194-\244][\128-\191]+',function(c)
@@ -21,7 +21,7 @@ function u8:decode(text)
     end))
 end
 -- BEGIN INSTALL
-local uiHash='e9375d84e129cd16f010c97ef82859f0bd285ea538d3891da65cc470dfd1dc2e'
+local uiHash='b00f27e78ee0945318732462bff15d9f7e1a17fcaf685970f19ca07c2517bfe2'
 local runtime=(os.getenv('LOCALAPPDATA') or '')..'\\ModioMirror\\runtime\\node_modules\\'
 local function ready()
     local marker=io.open(uiDir..'\\ready','r')
@@ -45,7 +45,8 @@ if not ready() then
 $ErrorActionPreference='Stop'
 $root=(Get-Location).Path
 [Environment]::CurrentDirectory=$root
-$ui=Join-Path $root 'modio_ui_1.10.4'
+$ui=Join-Path $root 'modio_ui'
+if('@CHANNEL@' -eq 'dev'){$ui=Join-Path $root 'modio_mirror'}
 $modules=Join-Path $env:LOCALAPPDATA 'ModioMirror\runtime\node_modules'
 $work=Join-Path $env:TEMP ('modio-'+[guid]::NewGuid())
 $lock=New-Object System.Threading.Mutex($false,'Local\ModioInstall')
@@ -70,8 +71,8 @@ try{
     [IO.Directory]::CreateDirectory($work)|Out-Null
     $bundle=Join-Path $work 'ui'
     $base='https://raw.githubusercontent.com/ilhamVode/moonloader-pack/'
-    $zip='/dist/modio-ui-1.10.4.zip'
-    $hash='e9375d84e129cd16f010c97ef82859f0bd285ea538d3891da65cc470dfd1dc2e'
+    $zip='/dist/modio-ui-1.10.5.zip'
+    $hash='b00f27e78ee0945318732462bff15d9f7e1a17fcaf685970f19ca07c2517bfe2'
     try{Fetch ($base+'@CHANNEL@'+$zip) $hash $bundle}
     catch{Fetch ($base+'dev'+$zip) $hash $bundle}
     if(!(Test-Path 'lib\mimgui\init.lua') -or !(Test-Path 'lib\mimgui\cimguidx9.dll')){
@@ -98,8 +99,16 @@ try{
         Fetch 'https://registry.npmjs.org/@koromix/koffi-win32-x64/-/koffi-win32-x64-3.5.1.tgz' '6d0ba6f7080429140a94c49175bb7600c14ed784892e03aa2a225476840bc105eed50c7d9db8fc94055ecdac8393af196d2488f82c972d0629d0f0f6388d3aca' (Join-Path $modules '@koromix\koffi-win32-x64') 1
     }
     [IO.Directory]::CreateDirectory($ui)|Out-Null
-    Copy-Item (Join-Path $bundle '*') $ui -Force
-    [IO.File]::WriteAllText((Join-Path $ui 'ready'),$hash)
+    # Only replace package files. Keep the other channel, local files and loaded DLLs intact.
+    $marker=Join-Path $ui 'ready'
+    [IO.File]::WriteAllText($marker,'installing')
+    foreach($item in (Get-ChildItem -LiteralPath $bundle -File)){
+        $target=Join-Path $ui $item.Name
+        if((Test-Path -LiteralPath $target -PathType Leaf) -and
+            ((Get-FileHash -LiteralPath $target).Hash -eq (Get-FileHash -LiteralPath $item.FullName).Hash)){continue}
+        Copy-Item -LiteralPath $item.FullName -Destination $target -Force
+    }
+    [IO.File]::WriteAllText($marker,$hash)
 }catch{
     [IO.File]::WriteAllText((Join-Path $root 'modio-@CHANNEL@-install-error.txt'),$_.Exception.Message)
 }finally{
