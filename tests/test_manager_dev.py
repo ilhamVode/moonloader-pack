@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as folder:
     end
     function noop() end
     script_name=noop;script_author=noop;script_version=noop;script_properties=noop
-    function thisScript() return {filename='modio_mirror.lua'} end
+    function thisScript() return {filename=currentFile} end
     package.loaded['lib.moonloader']={}
     package.loaded.moonloader={download_status={STATUSEX_ENDDOWNLOAD=58}}
     package.loaded.mimgui={OnInitialize=noop,OnFrame=noop,new={bool=function()return {[0]=false} end}}
@@ -50,11 +50,13 @@ with tempfile.TemporaryDirectory() as folder:
         callback(0,58)
     end
     """)
-    lua.execute(code.replace("== 'modio_mirror.lua'", "== 'modio_manager.lua'",1) + r"""
+    lua.globals().currentFile = 'modio_manager.lua'
+    lua.execute(code + r"""
     assert(not parallel and loadManifestFromFile(manifestPath,true))
     assert(manifest.manager.url:find('/main/',1,true))
     assert(config_dir:match('modio_manager$'))
     """)
+    lua.globals().currentFile = 'modio_mirror.lua'
     lua.execute(code + r"""
     assert(parallel and config_dir:match('modio_manager_dev$'))
     assert(loadManifestFromFile(manifestPath,true))

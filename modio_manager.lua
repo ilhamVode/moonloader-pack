@@ -129,6 +129,7 @@ try{
                 if ready() then
                     status('Готово! Открыть — /'..cmd)
                     thisScript():reload()
+                    wait(-1)
                     return
                 end
                 if doesFileExist(err) then break end
@@ -147,6 +148,10 @@ if not pcall(require,'windows.message') then
       WM_SYSKEYDOWN=260,WM_SYSKEYUP=261,WM_LBUTTONDOWN=513,WM_LBUTTONUP=514,WM_LBUTTONDBLCLK=515,
       WM_RBUTTONDOWN=516,WM_RBUTTONUP=517,WM_RBUTTONDBLCLK=518,WM_MBUTTONDOWN=519,WM_MBUTTONUP=520,
       WM_MBUTTONDBLCLK=521,WM_MOUSEWHEEL=522}
+end
+-- mimgui reads optional DPI settings through MoonLoader's ini helper.
+if not pcall(require,'inicfg') then
+    package.loaded.inicfg={load=function(defaults) return defaults end}
 end
 -- END INSTALL
 
