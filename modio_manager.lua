@@ -1,7 +1,8 @@
-local MANAGER_VERSION = '1.8.7'
+local MANAGER_VERSION = '1.9.0'
+local parallel = thisScript().filename:lower() == 'modio_mirror.lua'
 local LAYOUT_FIX_BUILD = 'fixed-scroll-layout-2026-06-16-v4'
 
-script_name('ModioManager')
+script_name(parallel and 'Modio Manager Dev' or 'ModioManager')
 script_author('ModioZodio')
 script_version(MANAGER_VERSION)
 script_properties('work-in-pause')
@@ -42,7 +43,7 @@ local window_target = false
 local window_alpha = 0.0
 local window_anim_clock = os.clock()
 
-local MANIFEST_URL = 'https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/manifest.json'
+local MANIFEST_URL = 'https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/dev/manifest.json'
 local LOCAL_REFRESH_INTERVAL = 2.0
 local REMOTE_CHECK_INTERVAL = 3600
 local REMOTE_RETRY_AFTER_ERROR = 300
@@ -53,7 +54,7 @@ local WARN = 0xFFD166
 local ERR = 0xFF6666
 
 local workdir = getWorkingDirectory()
-local config_dir = workdir .. '\\config\\modio_manager'
+local config_dir = workdir .. '\\config\\modio_manager_dev'
 local tmp_dir = config_dir .. '\\tmp'
 local seen_scripts_path = config_dir .. '\\seen_scripts.json'
 local manifest_cache_path = config_dir .. '\\manifest_cache.json'
@@ -91,7 +92,7 @@ local function emptyManifest()
             file = 'modio_manager.lua',
             version = MANAGER_VERSION,
             updated_at = '-',
-            url = 'https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/modio_manager.lua'
+            url = 'https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/dev/modio_manager.lua'
         },
         scripts = {},
         news = {}
@@ -156,30 +157,132 @@ function refreshLocalStateIfNeeded(force)
     last_local_refresh_clock = now
 end
 
+-- Resolve every action against the loaded manifest before touching any file.
+local html, request
+local transfer,sequence=nil,0
+-- Some MoonLoader builds omit STATUS_ERROR. Never leave a failed download busy forever.
+local function download(url,tmp,callback)
+    sequence=sequence+1
+    local attempt={deadline=os.time()+90}
+    transfer=attempt
+    local destination=tmp..'.'..tostring(os.time())..'.'..sequence..'.'..tostring(math.random(10000,99999))
+    local function finish(id,status)
+        if status~=dl_status.STATUSEX_ENDDOWNLOAD and status~=-1 and status~=dl_status.STATUS_ERROR then return end
+        if transfer~=attempt then os.remove(destination);return end
+        transfer=nil
+        if status==dl_status.STATUSEX_ENDDOWNLOAD then
+            if doesFileExist(tmp) then os.remove(tmp) end
+            if not os.rename(destination,tmp) then status=-1 end
+        end
+        if status~=dl_status.STATUSEX_ENDDOWNLOAD then os.remove(destination);status=-1 end
+        callback(id,status)
+    end
+    attempt.fail=function() finish(nil,-1) end
+    local ok=pcall(downloadUrlToFile,url,destination,finish)
+    if not ok then attempt.fail() end
+end
+
+local function submit(payload)
+    if request or checking or busy then return 'busy' end
+    request = {body=payload}
+end
+
+local function handleRequest(body)
+    local op=body.op
+    if op=='refresh' then checkRemoteManifest(false);return end
+    if op=='manager' then
+        if managerIsOutdated() and manifest.manager.url==MANIFEST_URL:gsub('manifest%.json$', 'modio_manager.lua') then
+            updateManager()
+            return
+        end
+        return 'stale'
+    end
+    if op~='install' and op~='delete' and op~='purge' and op~='seen' then return 'invalid' end
+    if type(body.targets)~='table' or #body.targets==0 then return 'invalid' end
+    if op~='purge' and #body.targets~=1 then return 'invalid' end
+    local list,unique={},{}
+    for _,target in ipairs(body.targets) do
+        local item
+        for _,candidate in ipairs(manifest.scripts or {}) do
+            if candidate.id==target.id and not isScriptHidden(candidate) then item=candidate;break end
+        end
+        if not item or unique[item.id] or item.file~=target.file or item.version~=target.version then return 'stale' end
+        if not item.file:match('^[%w_ %-]+%.lua$') or item.file:lower()=='modio_manager.lua'
+            or item.file:lower()=='modio_mirror.lua' then return 'invalid' end
+        if op=='seen' then markScriptSeen(item);return end
+        if op=='purge' and not isForbiddenScript(item) then return 'stale' end
+        local st=inspectLocal(item)
+        if st.installed~=target.installed then return 'stale' end
+        if op~='install' and not st.installed then return 'stale' end
+        unique[item.id]=true
+        list[#list+1]=item
+    end
+    if op=='install' then
+        local item=list[1]
+        if managerIsOutdated() then return 'manager' end
+        if scriptStatusValue(item)=='broken' then return 'invalid' end
+        local expected=MANIFEST_URL:gsub('manifest%.json$', 'scripts/')..item.file
+        if item.url~=expected then return 'invalid' end
+        installOrUpdate(item,body.targets[1].installed and 'update' or 'install')
+    else
+        for _,item in ipairs(list) do deleteScript(item) end
+        ensureSelectedVisible()
+    end
+end
+
+local function processRequest()
+    if not request then return end
+    if not request.started then
+        request.started=true
+        last_error=''
+        local ok,err=pcall(handleRequest,request.body)
+        if not ok then request.error='error'
+        else request.error=err end
+    end
+    if busy or checking then return end
+    local result=request.error
+    if not result and last_error~='' then result='error' end
+    if request.body.op=='refresh' and last_manifest_error~='' then result='offline' end
+    html.reply(result or 'ok')
+    request=nil
+end
+
 function main()
     while not isSampAvailable() do wait(0) end
 
     ensureDir(config_dir)
     ensureDir(tmp_dir)
     loadSeenScripts()
-    loadManifestFromFile(manifest_cache_path, false)
+    if not loadManifestFromFile(manifest_cache_path, false) then
+        loadManifestFromFile(workdir..'\\modio_ui\\default.json',false)
+    end
     if type(manifest.scripts) == 'table' and #manifest.scripts > 0 then
         using_cached_manifest = true
         last_check_text = 'Используется локальный manifest. Проверяю GitHub...'
     end
     refreshLocalState()
 
-    sampRegisterChatCommand('modio', function()
+    local chunk=loadfile(workdir..'\\modio_ui\\bridge.lua')
+    if chunk then
+        local ok,uiModule=pcall(chunk,submit)
+        if ok then html=uiModule else print('Modio UI: '..tostring(uiModule)) end
+    end
+    local function openManager()
+        if html and not window[0] and html.toggle() then return end
         toggleManagerWindow()
-    end)
-    sampRegisterChatCommand('mscripts', function()
-        toggleManagerWindow()
-    end)
-
-    msg('Менеджер скриптов загружен. Окно: /modio или /mscripts', OK)
+    end
+    if parallel then
+        sampRegisterChatCommand('modiom',openManager)
+        msg('Тестовая версия '..MANAGER_VERSION..' загружена. Открыть: /modiom',OK)
+    else
+        sampRegisterChatCommand('modio',openManager)
+        sampRegisterChatCommand('mscripts',openManager)
+        msg('Менеджер скриптов загружен. Окно: /modio или /mscripts',OK)
+    end
     checkRemoteManifest(true)
-
     while true do
+        if transfer and os.time()>=transfer.deadline then transfer.fail() end
+        processRequest()
         checkRemoteManifestIfNeeded()
         wait(0)
     end
@@ -1635,7 +1738,7 @@ function checkRemoteManifest(silent)
     end
 
     local tmp = tmp_dir .. '\\manifest_' .. tostring(os.time()) .. '_' .. tostring(math.floor(os.clock() * 1000000)) .. '.json'
-    downloadUrlToFile(cacheBustUrl(MANIFEST_URL), tmp, function(id, status)
+    download(cacheBustUrl(MANIFEST_URL), tmp, function(id, status)
         if status == dl_status.STATUSEX_ENDDOWNLOAD then
             checking = false
             busy_text = ''
@@ -1660,7 +1763,7 @@ function checkRemoteManifest(silent)
                 os.remove(tmp)
                 handleManifestFailure(err or 'Не удалось прочитать свежий GitHub manifest', silent)
             end
-        elseif status == dl_status.STATUS_ERROR then
+        elseif status == -1 then
             os.remove(tmp)
             handleManifestFailure('Не удалось загрузить GitHub manifest.', silent)
         end
@@ -1674,6 +1777,7 @@ function handleManifestFailure(reason, silent)
     next_remote_check_at = os.time() + REMOTE_RETRY_AFTER_ERROR
 
     local ok, err = loadManifestFromFile(manifest_cache_path, false)
+    if not ok then ok=loadManifestFromFile(workdir..'\\modio_ui\\default.json',false) end
     if ok then
         using_cached_manifest = true
         last_error = ''
@@ -1736,7 +1840,7 @@ function updateManager()
     local tmp = tmp_dir .. '\\modio_manager.lua.download'
     local target = getManagerPath()
 
-    downloadUrlToFile(cacheBustUrl(manager.url), tmp, function(id, status)
+    download(cacheBustUrl(manager.url), tmp, function(id, status)
         if status == dl_status.STATUSEX_ENDDOWNLOAD then
             if doesFileExist(tmp) then
                 local ok, err = replaceFile(tmp, target)
@@ -1754,6 +1858,12 @@ function updateManager()
                 last_error = 'Загрузка менеджера завершилась, но временный файл не найден.'
                 msg(last_error, ERR)
             end
+        elseif status == -1 then
+            busy=false
+            busy_text=''
+            last_error='Не удалось скачать файл. Проверьте подключение и повторите.'
+            os.remove(tmp)
+            msg(last_error,ERR)
         end
     end)
 end
@@ -1772,7 +1882,7 @@ function installOrUpdate(item, mode)
     local tmp = tmp_dir .. '\\' .. item.file .. '.download'
     local target = getScriptPath(item)
 
-    downloadUrlToFile(cacheBustUrl(item.url), tmp, function(id, status)
+    download(cacheBustUrl(item.url), tmp, function(id, status)
         if status == dl_status.STATUSEX_ENDDOWNLOAD then
             if doesFileExist(tmp) then
                 local ok, err = replaceFile(tmp, target)
@@ -1792,6 +1902,12 @@ function installOrUpdate(item, mode)
                 last_error = 'Загрузка завершилась, но временный файл не найден.'
                 msg(last_error, ERR)
             end
+        elseif status == -1 then
+            busy=false
+            busy_text=''
+            last_error='Не удалось скачать файл. Проверьте подключение и повторите.'
+            os.remove(tmp)
+            msg(last_error,ERR)
         end
     end)
 end
@@ -1949,6 +2065,11 @@ function getManagerPath()
 end
 
 function replaceFile(tmp, target)
+    local chunk,syntaxError=loadfile(tmp)
+    if not chunk then
+        os.remove(tmp)
+        return false, 'неверный формат Lua: '..tostring(syntaxError)
+    end
     local backup = target .. '.bak'
     if doesFileExist(backup) then os.remove(backup) end
 
@@ -2021,6 +2142,19 @@ function loadManifestFromFile(path, strict)
         return false
     end
 
+    if type(data.manager)~='table' or data.manager.url~=MANIFEST_URL:gsub('manifest%.json$', 'modio_manager.lua') then return false,'Ссылка менеджера не соответствует ветке' end
+    local ids, files = {}, {}
+    local base = MANIFEST_URL:gsub('manifest%.json$', 'scripts/')
+    for _, item in ipairs(data.scripts) do
+        if type(item) ~= 'table' or type(item.id) ~= 'string' or item.id == ''
+            or type(item.file) ~= 'string' or not item.file:match('^[%w_ %-]+%.lua$')
+            or item.file:lower() == 'modio_manager.lua' or item.file:lower() == 'modio_mirror.lua'
+            or ids[item.id] or files[item.file:lower()] then
+            return false, 'Неверное имя файла или повторяющийся скрипт'
+        end
+        if item.url ~= base .. item.file then return false, 'Неверный URL скрипта' end
+        ids[item.id], files[item.file:lower()] = true, true
+    end
     manifest = data
     selected = math.min(selected, #(manifest.scripts or {}))
     if selected < 1 then selected = 1 end
