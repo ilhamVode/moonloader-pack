@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.8.7-2ea44f?style=for-the-badge" alt="Version">
+  <img src="https://img.shields.io/badge/version-1.10.0-2ea44f?style=for-the-badge" alt="Version">
   <img src="https://img.shields.io/badge/MoonLoader-0.26+-blue?style=for-the-badge" alt="MoonLoader">
   <img src="https://img.shields.io/badge/Arizona%20RP-поддержка-orange?style=for-the-badge" alt="Arizona RP">
 </p>
@@ -60,7 +60,8 @@
 
 ---
 
-### 🔹 Lavaka
+<details>
+<summary><strong>🔹 Lavaka</strong></summary>
 
 Помощник установки лавки через интерактивное CEF-меню Arizona RP. Скрипт не кликает вслепую: он отправляет запрос, ждёт ответ игры, выполняет действие установки и выключается после результата.
 
@@ -82,9 +83,12 @@
 
 _Автор: ModioZodio_
 
+</details>
+
 ---
 
-### 🔹 CtrlLKM
+<details>
+<summary><strong>🔹 CtrlLKM</strong></summary>
 
 Helper для автоматического Ctrl + ЛКМ. Подходит для действий, где нужно удерживать Ctrl и часто нажимать левую кнопку мыши.
 
@@ -104,9 +108,12 @@ Helper для автоматического Ctrl + ЛКМ. Подходит д�
 
 _Автор: ModioZodio_
 
+</details>
+
 ---
 
-### 🔹 InfoZZ
+<details>
+<summary><strong>🔹 InfoZZ</strong></summary>
 
 <p align="center">
   <img src="screenshots/infozz.png" alt="InfoZZ" width="800">
@@ -132,9 +139,12 @@ _Автор: ModioZodio_
 
 _Автор: ModioZodio_
 
+</details>
+
 ---
 
-### 🔹 AutoOpenRoulettes
+<details>
+<summary><strong>🔹 AutoOpenRoulettes</strong></summary>
 
 Автоматическое открытие поддерживаемых рулеток Arizona RP через CEF-окно CrateRoulette. Скрипт запускает открытие, забирает приз и выходит из окна рулетки.
 
@@ -154,9 +164,12 @@ _Автор: ModioZodio_
 
 _Автор: CaJlaT_
 
+</details>
+
 ---
 
-### 🔹 A-Doklad
+<details>
+<summary><strong>🔹 A-Doklad</strong></summary>
 
 <p align="center">
   <img src="screenshots/doklad.png" alt="A-Doklad" width="370">
@@ -183,9 +196,12 @@ _Автор: CaJlaT_
 
 _Автор: Caps_
 
+</details>
+
 ---
 
-### 🔹 Arenda Helper
+<details>
+<summary><strong>🔹 Arenda Helper</strong></summary>
 
 <p align="center">
   <img src="screenshots/arenda.png" alt="Arenda Helper" width="800">
@@ -210,9 +226,12 @@ _Автор: Caps_
 
 _Автор: Baretti_
 
+</details>
+
 ---
 
-### 🔹 News Helper
+<details>
+<summary><strong>🔹 News Helper</strong></summary>
 
 <p align="center">
   <img src="screenshots/NewsHelper.png" alt="News Helper" width="800">
@@ -237,6 +256,8 @@ _Автор: Baretti_
 
 _Автор: fa1ser_
 
+</details>
+
 ---
 
 ### ⚠️ Запрещённые скрипты
@@ -245,7 +266,8 @@ _Автор: fa1ser_
 
 ---
 
-#### 🔴 FPSFix
+<details>
+<summary><strong>🔴 FPSFix</strong></summary>
 
 <p align="center">
   <img src="screenshots/FPSFix.png" alt="FPSFix" width="800">
@@ -269,9 +291,12 @@ FPSFix с дополнительными инструментами, встро�
 
 _Автор: ModioZodio_
 
+</details>
+
 ---
 
-### 🔴 Graffiti Helper
+<details>
+<summary><strong>🔴 Graffiti Helper</strong></summary>
 
 <p align="center">
   <img src="screenshots/graffiti-helper.png" alt="Graffiti Helper" width="800">
@@ -298,9 +323,12 @@ Graffiti Helper собирает карточки граффити со всей
 
 _Автор: ModioZodio_
 
+</details>
+
 ---
 
-#### 🔴 Gribi
+<details>
+<summary><strong>🔴 Gribi</strong></summary>
 
 Рендер-помощник для поиска грибов. Скрипт ищет 3D-текст "Срезать гриб" и рисует на экране метку с дистанцией до гриба.
 
@@ -317,9 +345,12 @@ _Автор: ModioZodio_
 
 _Автор: vlaDICK2288_
 
+</details>
+
 ---
 
-#### 🔴 bFishing
+<details>
+<summary><strong>🔴 bFishing</strong></summary>
 
 <p align="center">
   <img src="screenshots/bFishing.png" alt="bFishing" width="370">
@@ -342,6 +373,8 @@ _Автор: vlaDICK2288_
 > Требования: MoonLoader 0.26+, mimgui, inicfg, arizona-events, samp.events, encoding.
 
 _Автор: bakhusse_
+
+</details>
 
 ---
 

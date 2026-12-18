@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Modio</title
+  ><link rel="stylesheet" href="style.css" /><link rel="icon" href="data:," />
+  <header>
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 40 40"><path d="M5 31 13 9 20 29 29 9 35 31" /></svg>
+    </div>
+    <div>
+      <strong>Modio Manager</strong><small>Менеджер Lua-скриптов</small>
+    </div>
+    <div class="space"></div>
+    <div class="sync"></div>
+    <button class="primary" data-do="sync">
+      <i data-icon="refresh"></i>Проверить обновления
+    </button>
+    <div class="window-close"><i data-icon="x"></i></div>
+  </header>
+  <aside>
+    <nav></nav>
+    <section class="filters">
+      <h4>Фильтры</h4>
+      <label>Только ModioZodio<input type="checkbox" id="author" /></label>
+      <label
+        >Скрыть запрещённые<input type="checkbox" id="safe" checked
+      /></label>
+      <button data-do="risks" class="risk" hidden>
+        <i data-icon="alert-triangle"></i><span></span>
+      </button>
+    </section>
+    <div class="space"></div>
+    <div class="connection"></div>
+    <button data-do="settings" class="settings">
+      <i data-icon="settings"></i>Настройки
+    </button>
+  </aside>
+  <main>
+    <div class="heading">
+      <h1></h1>
+      <span id="total"></span>
+      <div class="space"></div>
+      <button class="mobile" data-do="settings" aria-label="Настройки">
+        <i data-icon="settings"></i>
+      </button>
+    </div>
+    <div class="bar">
+      <label class="search"
+        ><i data-icon="search"></i
+        ><input
+          type="search"
+          placeholder="Поиск скриптов..."
+          aria-label="Поиск скриптов"
+        /><kbd>Ctrl + F</kbd></label
+      >
+      <label class="select"
+        ><i data-icon="sort-descending"></i
+        ><select id="sort" aria-label="Порядок">
+          <option>По умолчанию</option>
+          <option>По названию</option>
+          <option>Сначала новые</option>
+          <option>Установленные</option></select
+        ><i data-icon="chevron-down"></i
+      ></label>
+    </div>
+    <div id="list"></div>
+    <footer></footer>
+  </main>
+  <article></article>
+  <section id="newsPage" hidden></section>
+  <dialog></dialog>
+  <div role="status" id="toast" hidden></div>
+  <script src="app.js"></script>
+</html>
