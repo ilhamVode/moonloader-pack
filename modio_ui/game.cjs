@@ -62,6 +62,15 @@ const mapping = create(-1, null, 4, 0, capacity, "Local\\ModioFrame" + key);
 const pixels = mapping && map(mapping, 2, 0, 0, capacity);
 if (!pixels) throw Error("Cannot allocate shared frame");
 let first = true;
+const corners = [];
+for (let i = 0; i < 16; i++)
+  for (let j = 0; j < 16; j++) {
+    const coverage = 16.5 - Math.hypot(15.5 - i, 15.5 - j);
+    if (coverage < 1)
+      for (const x of [i, W - i - 1])
+        for (const y of [j, H - j - 1])
+          corners.push([x, y, Math.round(255 * Math.max(0, coverage))]);
+  }
 function sendFrame(image, dirty) {
   const size = image.getSize();
   if (size.width !== W || size.height !== H) return;
@@ -87,6 +96,13 @@ function sendFrame(image, dirty) {
   }
   const raw = (w === W && h === H ? image : image.crop(rect)).toBitmap();
   if (raw.length !== w * h * 4) throw Error("Unexpected pixel format");
+  // D3D uses straight alpha. Clip partial corner updates too.
+  if ((x < 16 || x + w > W - 16) && (y < 16 || y + h > H - 16)) {
+    for (const [cx, cy, alpha] of corners) {
+      if (cx >= x && cx < x + w && cy >= y && cy < y + h)
+        raw[4 * ((cy - y) * w + cx - x) + 3] = alpha;
+    }
+  }
   copy(pixels, raw, raw.length);
   first = false;
   busy = true;
@@ -172,6 +188,20 @@ app
       ) {
         try {
           const body = await req.json();
+          if (body.op === "copy") {
+            const cmd = body.command;
+            if (
+              typeof cmd !== "string" ||
+              !/^\/[\w-]+$/.test(cmd) ||
+              !catalog().scripts.some((s) =>
+                s.commands?.some((c) => c.split(" ")[0] === cmd),
+              )
+            )
+              return new Response("invalid");
+            const { clipboard } = require("electron");
+            clipboard.writeText(cmd);
+            return new Response(clipboard.readText() === cmd ? "ok" : "error");
+          }
           if (body.op === "favorites") {
             saveFavorites(body.ids);
             return new Response("ok");

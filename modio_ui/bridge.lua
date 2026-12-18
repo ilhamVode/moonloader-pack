@@ -1,8 +1,7 @@
-local submit=...
+local submit,dir,u8=...
 local imgui=require 'mimgui'
 local ffi=require 'ffi'
 local socket=require 'socket'
-local u8=require('encoding').UTF8
 ffi.cdef[[
 long __stdcall ShellExecuteA(void*, const char*, const char*, const char*, const char*, int);
 unsigned long __stdcall GetCurrentProcessId(void);
@@ -19,7 +18,6 @@ typedef long (__stdcall *MirrorUnlockFn)(void*,unsigned);
 typedef unsigned long (__stdcall *MirrorRelease)(void*);
 ]]
 local shell=ffi.load('shell32')
-local dir=getWorkingDirectory()..'\\modio_ui'
 local exe=os.getenv('LOCALAPPDATA')..'\\ModioMirror\\runtime\\node_modules\\electron\\dist\\electron.exe'
 local random=ffi.load('advapi32')
 local expected,requestToken

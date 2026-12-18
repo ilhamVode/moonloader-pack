@@ -1,26 +1,12 @@
 @echo off
 setlocal
-cd /d "%~dp0"
-where node.exe >nul 2>&1 || (echo Install Node.js 22.12+ with npm and retry. & pause & exit /b 1)
 set "TARGET=%~1"
 if not defined TARGET set /p "TARGET=Path to your moonloader folder: "
 set "TARGET=%TARGET:"=%"
-if not exist "%TARGET%\lib\mimgui\init.lua" (echo Missing moonloader\lib\mimgui. & pause & exit /b 1)
-set "RUNTIME=%LOCALAPPDATA%\ModioMirror\runtime"
-if not exist "%RUNTIME%" mkdir "%RUNTIME%"
-node modio_ui\setup.mjs --check-runtime
-if errorlevel 1 (
-  copy /y modio_ui\package*.json "%RUNTIME%\" >nul
-  pushd "%RUNTIME%" || exit /b 1
-  call npm.cmd ci --ignore-scripts --no-fund --no-audit || goto :failed
-  node node_modules\electron\install.js || goto :failed
-  popd
+if not exist "%TARGET%\lib\moonloader.lua" (echo MoonLoader not found. & pause & exit /b 1)
+if exist "%TARGET%\modio_mirror.lua" (
+  findstr /C:"Modio Manager Dev" /C:"Modio Mirror" "%TARGET%\modio_mirror.lua" >nul || (echo Another script uses this name. & pause & exit /b 1)
 )
-node modio_ui\setup.mjs "%TARGET%" || goto :failed
-echo Installed. Open /modiom in game. Restart MoonLoader if needed.
+copy /y "%~dp0modio_manager.lua" "%TARGET%\modio_mirror.lua" >nul || exit /b 1
+echo Installed. Start the game and open /modiom after setup finishes.
 if "%~1"=="" pause
-exit /b 0
-:failed
-echo Setup failed. Check messages above.
-pause
-exit /b 1

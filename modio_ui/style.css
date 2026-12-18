@@ -1633,3 +1633,156 @@ dialog:has([data-op]) p {
     height: 2.4em;
   }
 }
+.row .starBtn:hover:not(:disabled),
+.row .starBtn:active {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.starBtn svg {
+  transition:
+    color 0.16s,
+    fill 0.16s,
+    filter 0.16s,
+    scale 0.16s;
+}
+.starBtn .star {
+  fill: #ffd05c00;
+}
+.starBtn:hover svg {
+  color: #ffda78;
+  filter: drop-shadow(0 0 5px #ffc44f63);
+  scale: 1.08;
+}
+.starBtn:hover .star {
+  fill: #ffce566e;
+}
+.in-game .window-close {
+  background: #939aca10;
+  border: 1px solid #aab5f026;
+  border-radius: 12px;
+  cursor: pointer;
+  transition:
+    background 0.18s,
+    border-color 0.18s,
+    color 0.18s;
+}
+.in-game .window-close:hover {
+  background: #f358721f;
+  border-color: #fc768d66;
+  color: #ff95a7;
+}
+.window-close svg {
+  width: 19px;
+  height: 19px;
+  stroke-width: 2;
+}
+.guide {
+  background: #191c30;
+  border: 1px solid #343954;
+  border-radius: 12px;
+  margin-top: 0.78em;
+  padding: 0;
+  overflow: hidden;
+}
+.guide[open] {
+  border-color: #51457e;
+  background: #15182b;
+}
+.guide summary {
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+  font-weight: 650;
+  padding: 0.92em;
+  color: #f2f2ff;
+  transition: background 0.16s;
+}
+.guide summary:hover,
+.guide[open] summary {
+  background: #8775ff12;
+}
+.guide summary svg:first-child {
+  color: #b09aff;
+}
+.guide summary svg:last-child {
+  margin-left: auto;
+  color: #a8aecc;
+  transition: rotate 0.18s;
+}
+.guide[open] summary svg:last-child {
+  rotate: 180deg;
+}
+.guide ol {
+  margin: 0;
+  padding: 0.9em;
+  display: grid;
+  gap: 0.86em;
+  counter-reset: step;
+}
+.guide li {
+  display: flex;
+  gap: 0.72em;
+  align-items: baseline;
+  line-height: 1.52;
+  color: #ccd1e9;
+  overflow-wrap: anywhere;
+  font-size: 0.96em;
+}
+.guide li:before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ae93ff;
+  translate: 0 -2px;
+}
+.steps li:before {
+  counter-increment: step;
+  content: counter(step);
+  font-weight: 650;
+  text-align: center;
+  font-size: 0.85em;
+  color: #cebdff;
+  width: 1.75em;
+  height: 1.75em;
+  line-height: 1.75em;
+  translate: none;
+  border-radius: 7px;
+  background: #8865f836;
+}
+.guide code,
+#toast code {
+  background: #9182ff22;
+  border-radius: 5px;
+  padding: 0.12em 0.32em;
+  color: #c7bbff;
+  font-size: 0.96em;
+}
+.cmd.copied {
+  background: #163531;
+  border-color: #318667;
+  color: #79edbc;
+}
+#toast:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  padding: 0.85em 1em;
+  pointer-events: none;
+  max-width: 95vw;
+  background: #1c2036;
+  font-weight: 550;
+}
+#toast.success {
+  border-color: #3d776a;
+  background: #152931;
+}
+#toast.success svg,
+#toast.success code {
+  color: #79edbc;
+}
+#toast.success code {
+  background: #78ffd415;
+}

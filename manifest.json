@@ -3,9 +3,22 @@
   "name": "ModioZodio MoonLoader Pack",
   "owner": "ModioZodio",
   "homepage": "https://github.com/ilhamVode/moonloader-pack",
-  "updated_at": "2026-12-18 MSK (Modio Manager 1.9.0)",
+  "updated_at": "2026-12-18 MSK (Modio Manager 1.10.0)",
   "notes": "Менеджер MoonLoader-скриптов для Arizona RP: установка, обновление и удаление прямо из игры без ручного поиска файлов.",
   "news": [
+    {
+      "title": "Установка одним файлом",
+      "date": "2026-12-18",
+      "parts": [
+        {
+          "text": "Modio Manager 1.10.0 ",
+          "color": "#C6B5FF"
+        },
+        {
+          "text": "сам загрузит интерфейс при первом запуске. Если менеджер уже установлен, выберите «Обновить менеджер» и дождитесь перезагрузки скрипта."
+        }
+      ]
+    },
     {
       "title": "Modio Manager 1.9.0",
       "date": "2026-12-18",
@@ -137,10 +150,19 @@
   ],
   "manager": {
     "file": "modio_manager.lua",
-    "version": "1.9.0",
+    "version": "1.10.0",
     "updated_at": "2026-12-18",
-    "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/dev/modio_manager.lua",
+    "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/modio_manager.lua",
     "changelog": [
+      {
+        "version": "1.10.0",
+        "date": "2026-12-18",
+        "changes": [
+          "Для установки достаточно одного modio_manager.lua. Остальные файлы загружаются при первом запуске.",
+          "Вернули порядок каталога из 1.8.7. Неактуальные скрипты всегда в конце.",
+          "Разделили инструкции на шаги, обновили избранное и подтверждение копирования команд."
+        ]
+      },
       {
         "version": "1.9.0",
         "date": "2026-12-18",
@@ -618,7 +640,7 @@
         "защита от ложных сообщений игроков: реакция только на системные подсказки и ошибки"
       ],
       "notes": "Фоновый CEF-перехват убран специально: так скрипт не вмешивается в другие CEF-окна игры, например /time.",
-      "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/dev/scripts/lavaka.lua",
+      "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/scripts/lavaka.lua",
       "changelog": [
         {
           "version": "1.0",
@@ -659,7 +681,7 @@
         "без повторяющихся подсказок в чат во время работы"
       ],
       "notes": "Команды и название приведены к ЛКМ: старое упоминание ПКМ было ошибкой в раннем описании.",
-      "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/dev/scripts/ctrllkm.lua",
+      "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/scripts/ctrllkm.lua",
       "changelog": [
         {
           "version": "1.1",
@@ -711,7 +733,7 @@
         "автоеда срабатывает по event.arizonahud.playerSatiety при сытости 20 или ниже"
       ],
       "notes": "Логика очистителя не изменена: обновлено позиционирование скрипта вокруг его основной функции. Устаревшие автохил, Telegram-уведомления и помощник установки лавки удалены. Автоеда сохранена и читает только точечное CEF-событие playerSatiety, не блокируя другие CEF-пакеты.",
-      "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/dev/scripts/FPSFix.lua",
+      "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/scripts/FPSFix.lua",
       "changelog": [
         {
           "version": "1.2.1",
@@ -777,7 +799,7 @@
         "обновление списка файлов без перезапуска игры"
       ],
       "notes": "Python-парсер используется только разработчиком для подготовки TXT перед публикацией. Обычному игроку нужен только InfoZZ и доступ к GitHub. Важно: текущие материалы и структура справочника пока сделаны под [01] Phoenix.",
-      "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/dev/scripts/infozz.lua",
+      "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/scripts/infozz.lua",
       "changelog": [
         {
           "version": "1.7.4.2",
@@ -840,7 +862,7 @@
         "логирует полученные призы в текстовый файл за текущую дату"
       ],
       "notes": "Скрипт работает только когда открыто окно рулетки и текущая рулетка поддерживается кодом. Автор указан из script_author: CaJlaT.",
-      "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/dev/scripts/AutoOpenRoulettes.lua",
+      "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/scripts/AutoOpenRoulettes.lua",
       "changelog": [
         {
           "version": "2.4",
@@ -880,7 +902,7 @@
         "переключение одной командой без дополнительного окна"
       ],
       "notes": "В оригинальном файле нет script_version, поэтому версия отображается как \"без версии\". Автор указан из сообщения загрузки скрипта: vlaDICK2288.",
-      "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/dev/scripts/Gribi.lua",
+      "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/scripts/Gribi.lua",
       "changelog": [
         {
           "version": "без версии",
@@ -922,7 +944,7 @@
         "сохранение настроек в moonloader/config/bFishing.json"
       ],
       "notes": "Требования: MoonLoader 0.26+, mimgui, inicfg, arizona-events, samp.events, encoding. Автор указан из script_author: bakhusse.",
-      "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/dev/scripts/bFishing.lua",
+      "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/scripts/bFishing.lua",
       "changelog": [
         {
           "version": "1.0",
@@ -964,7 +986,7 @@
         "сохранение настроек в doklad_settings.ini"
       ],
       "notes": "Требования: MoonLoader, SAMP.Lua, mimgui, inicfg, encoding. В исходном описании автор не указан; в pack добавлены script_name и script_version для менеджера.",
-      "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/dev/scripts/doklad.lua",
+      "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/scripts/doklad.lua",
       "changelog": [
         {
           "version": "1.0",
@@ -1003,7 +1025,7 @@
         "сохранение настроек в config/arenda.json"
       ],
       "notes": "Требования: MoonLoader 0.26, mimgui, samp.events, vkeys, fAwesome6, jsoncfg. Автор указан из SCRIPT_META: Baretti.",
-      "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/dev/scripts/arenda.lua",
+      "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/scripts/arenda.lua",
       "changelog": [
         {
           "version": "V9.0",
@@ -1043,7 +1065,7 @@
         "настраиваемая тема интерфейса"
       ],
       "notes": "Требования: MoonLoader, mimgui, samp.events, fAwesome6, memory, mimgui_hotkeys, encoding. Автор указан из script_author: fa1ser.",
-      "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/dev/scripts/NewsHelper.lua",
+      "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/scripts/NewsHelper.lua",
       "changelog": [
         {
           "version": "4.3",
@@ -1088,7 +1110,7 @@
         "сортировка целей по расстоянию и компактный интерфейс с иконками fAwesome6"
       ],
       "notes": "Требования: MoonLoader 0.26+, SAMP.Lua (samp.events), mimgui, encoding, vkeys, fAwesome6. применение скрипта может нарушать правила сервера.",
-      "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/dev/scripts/GraffitiHelper.lua",
+      "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/scripts/GraffitiHelper.lua",
       "changelog": [
         {
           "version": "1.0.0",

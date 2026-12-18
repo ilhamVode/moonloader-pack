@@ -8,7 +8,11 @@ const managerFile =
   process.env.MODIO_SCRIPT === "modio_mirror.lua"
     ? "modio_mirror.lua"
     : "modio_manager.lua";
-const config = path.join(ml, "config", "modio_manager_dev");
+const config = path.join(
+  ml,
+  "config",
+  managerFile === "modio_mirror.lua" ? "modio_manager_dev" : "modio_manager",
+);
 const favFile = path.join(config, "favorites.json");
 function favorites() {
   try {
@@ -59,6 +63,14 @@ function catalog() {
   if (cached) {
     try {
       data = json(cache);
+      if (
+        String(data.manager?.version).localeCompare(
+          version(path.join(ml, managerFile)),
+          "en",
+          { numeric: true },
+        ) < 0
+      )
+        data = null;
     } catch {}
   }
   if (!Array.isArray(data?.scripts))

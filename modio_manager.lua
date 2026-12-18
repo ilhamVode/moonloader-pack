@@ -1,4 +1,4 @@
-local MANAGER_VERSION = '1.9.0'
+local MANAGER_VERSION = '1.10.0'
 local parallel = thisScript().filename:lower() == 'modio_mirror.lua'
 local LAYOUT_FIX_BUILD = 'fixed-scroll-layout-2026-06-16-v4'
 
@@ -9,11 +9,149 @@ script_properties('work-in-pause')
 
 require 'lib.moonloader'
 
+local channel=parallel and 'dev' or 'main'
+local uiDir=getWorkingDirectory()..'\\modio_ui_'..MANAGER_VERSION
+local u8={}
+function u8:decode(text)
+    return (text:gsub('[\194-\244][\128-\191]+',function(c)
+        if c=='ё' then return '\184' elseif c=='Ё' then return '\168' end
+        local a,b=c:byte(1,2)
+        if (a==208 and b>=144) or (a==209 and b<=143) then return string.char((a-208)*64+b+48) end
+        return c=='—' and '-' or '?'
+    end))
+end
+-- BEGIN INSTALL
+local uiHash='eff5e9a45132fab971cd95652ba9ce7ee05188a398141c77544529dde4acd1a5'
+local runtime=(os.getenv('LOCALAPPDATA') or '')..'\\ModioMirror\\runtime\\node_modules\\'
+local function ready()
+    local marker=io.open(uiDir..'\\ready','r')
+    if not marker then return false end
+    local hash=marker:read('*l')
+    marker:close()
+    if hash~=uiHash then return false end
+    for _,name in ipairs({'Inter-LICENSE','Tabler-LICENSE','app.js','bridge.lua','catalog.mjs','cyrillic.woff2','default.json','game.cjs','icons.svg','index.html','latin.woff2','style.css','wave.webp'}) do
+        if not doesFileExist(uiDir..'\\'..name) then return false end
+    end
+    for _,file in ipairs({'electron\\dist\\electron.exe','electron\\dist\\resources.pak','koffi\\package.json','@koromix\\koffi-win32-x64\\win32_x64\\koffi.node'}) do
+        if not doesFileExist(runtime..file) then return false end
+    end
+    local lib=getWorkingDirectory()..'\\lib\\'
+    return doesFileExist(lib..'mimgui\\init.lua') and doesFileExist(lib..'mimgui\\cimguidx9.dll')
+       and ((doesFileExist(lib..'socket.lua') and doesFileExist(lib..'socket\\core.dll'))
+       or (doesFileExist(uiDir..'\\socket.lua') and doesFileExist(uiDir..'\\socket.dll')))
+end
+if not ready() then
+    local installer=[=[
+$ErrorActionPreference='Stop'
+$root=(Get-Location).Path
+[Environment]::CurrentDirectory=$root
+$ui=Join-Path $root 'modio_ui_1.10.0'
+$modules=Join-Path $env:LOCALAPPDATA 'ModioMirror\runtime\node_modules'
+$work=Join-Path $env:TEMP ('modio-'+[guid]::NewGuid())
+$lock=New-Object System.Threading.Mutex($false,'Local\ModioInstall')
+$curl=Join-Path $env:SystemRoot 'System32\curl.exe'
+$tar=Join-Path $env:SystemRoot 'System32\tar.exe'
+function Fetch($url,$hash,$dest,$strip=0,$cache=''){
+    $file=Join-Path $work 'download'
+    if($cache -and (Test-Path -LiteralPath $cache)){Copy-Item -LiteralPath $cache -Destination $file}
+    else {
+        & $curl -fsSL --proto '=https' --retry 2 --connect-timeout 20 --max-time 480 -o $file $url
+        if($LASTEXITCODE){throw ('Download failed '+$url)}
+    }
+    $alg=if($hash.Length -eq 128){'SHA512'}else{'SHA256'}
+    if((Get-FileHash -LiteralPath $file -Algorithm $alg).Hash -ne $hash){throw ('Invalid checksum '+$url)}
+    [IO.Directory]::CreateDirectory($dest)|Out-Null
+    & $tar -xf $file -C $dest --strip-components $strip
+    if($LASTEXITCODE){throw ('Extraction failed '+$url)}
+}
+try{
+    try{$held=$lock.WaitOne(900000)}catch [Threading.AbandonedMutexException]{$held=$true}
+    if(!$held){throw 'Install busy'}
+    [IO.Directory]::CreateDirectory($work)|Out-Null
+    $bundle=Join-Path $work 'ui'
+    $base='https://raw.githubusercontent.com/ilhamVode/moonloader-pack/'
+    $zip='/dist/modio-ui-1.10.0.zip'
+    $hash='eff5e9a45132fab971cd95652ba9ce7ee05188a398141c77544529dde4acd1a5'
+    try{Fetch ($base+'@CHANNEL@'+$zip) $hash $bundle}
+    catch{Fetch ($base+'dev'+$zip) $hash $bundle}
+    if(!(Test-Path 'lib\mimgui\init.lua') -or !(Test-Path 'lib\mimgui\cimguidx9.dll')){
+        Fetch 'https://github.com/THE-FYP/mimgui/releases/download/v1.7.1/mimgui-v1.7.1.zip' '6B9E829ECB4B27701AADCAFC4FD234FC7895B12CF23C7C8036D57D22934D462C' $work
+        [IO.Directory]::CreateDirectory((Join-Path $root 'lib\mimgui'))|Out-Null
+        Get-ChildItem (Join-Path $work 'mimgui') | ForEach-Object {
+            if(!(Test-Path (Join-Path 'lib\mimgui' $_.Name))){Copy-Item -LiteralPath $_.FullName 'lib\mimgui'}
+        }
+    }
+    if(!(Test-Path 'lib\socket.lua') -or !(Test-Path 'lib\socket\core.dll')){
+        Fetch 'https://luarocks.org/luasocket-2.0.2-3.win32-x86.rock' '3A193F48CCBF4F14543EACAD029F8703DB886F4A8D2151E18B13CAC4A9CE5ECD' $work
+        Copy-Item (Join-Path $work 'lua\socket.lua') $bundle
+        # LuaRocks links Lua 5.1 under a different filename from MoonLoader LuaJIT.
+        $bytes=[Text.Encoding]::GetEncoding(28591)
+        $dll=$bytes.GetString([IO.File]::ReadAllBytes((Join-Path $work 'lib\socket\core.dll')))
+        [IO.File]::WriteAllBytes((Join-Path $bundle 'socket.dll'),$bytes.GetBytes($dll.Replace('lua5.1.dll',('lua51.dll'+[char]0))))
+    }
+    if(!(Test-Path (Join-Path $modules 'electron\dist\electron.exe')) -or !(Test-Path (Join-Path $modules 'electron\dist\resources.pak'))){
+        $cache=Join-Path $env:LOCALAPPDATA 'electron\Cache\c2aad34434acbffb06318138c20482c4532e30f5e9d9a8bf9a1e7937e1073288\electron-v45.8.2-win32-x64.zip'
+        Fetch 'https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-win32-x64.zip' '995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3' (Join-Path $modules 'electron\dist') 0 $cache
+    }
+    if(!(Test-Path (Join-Path $modules 'koffi\package.json')) -or !(Test-Path (Join-Path $modules '@koromix\koffi-win32-x64\win32_x64\koffi.node'))){
+        Fetch 'https://registry.npmjs.org/koffi/-/koffi-3.5.1.tgz' 'a429978e77f429059dd1bea65304223744607f90c1a8a8820c76bfcf134316e408393838d8664f49736884447f92fc193452b12d7985673e05aefef856c60e92' (Join-Path $modules 'koffi') 1
+        Fetch 'https://registry.npmjs.org/@koromix/koffi-win32-x64/-/koffi-win32-x64-3.5.1.tgz' '6d0ba6f7080429140a94c49175bb7600c14ed784892e03aa2a225476840bc105eed50c7d9db8fc94055ecdac8393af196d2488f82c972d0629d0f0f6388d3aca' (Join-Path $modules '@koromix\koffi-win32-x64') 1
+    }
+    [IO.Directory]::CreateDirectory($ui)|Out-Null
+    Copy-Item (Join-Path $bundle '*') $ui -Force
+    [IO.File]::WriteAllText((Join-Path $ui 'ready'),$hash)
+}catch{
+    [IO.File]::WriteAllText((Join-Path $root 'modio-@CHANNEL@-install-error.txt'),$_.Exception.Message)
+}finally{
+    if($held){$lock.ReleaseMutex()}
+    $lock.Dispose()
+    if(Test-Path -LiteralPath $work){Remove-Item -LiteralPath $work -Recurse -Force}
+}
+
+]=]
+    function main()
+        while not isSampAvailable() do wait(100) end
+        local ffi=require 'ffi'
+        ffi.cdef[[long __stdcall ShellExecuteA(void*,const char*,const char*,const char*,const char*,int);]]
+        local root=getWorkingDirectory()
+        local err=root..'\\modio-'..channel..'-install-error.txt'
+        os.remove(err)
+        local function status(text) sampAddChatMessage('[Modio] '..u8:decode(text),0xBCADFF) end
+        local cmd=parallel and 'modiom' or 'modio'
+        local function progress() status('Загружаю интерфейс и библиотеки. При первом запуске это может занять несколько минут.') end
+        sampRegisterChatCommand(cmd,progress)
+        progress()
+        local ps=os.getenv('SystemRoot')..'\\System32\\WindowsPowerShell\\v1.0\\powershell.exe'
+        local args='-NoProfile -NonInteractive -Command "& {'..installer:gsub('@CHANNEL@',channel)..'}"'
+        if ffi.load('shell32').ShellExecuteA(nil,'open',ps,args,root,0)>32 then
+            for i=1,3600 do
+                wait(250)
+                if ready() then
+                    status('Готово! Открыть — /'..cmd)
+                    thisScript():reload()
+                    return
+                end
+                if doesFileExist(err) then break end
+            end
+        end
+        status('Установка прервалась. Проверьте moonloader\\modio-'..channel..'-install-error.txt и перезапустите игру.')
+    end
+    return
+end
+if not doesFileExist(getWorkingDirectory()..'\\lib\\socket\\core.dll') or not doesFileExist(getWorkingDirectory()..'\\lib\\socket.lua') then
+    package.preload['socket.core']=assert(package.loadlib(uiDir..'\\socket.dll','luaopen_socket_core'))
+    package.preload.socket=assert(loadfile(uiDir..'\\socket.lua'))
+end
+if not pcall(require,'windows.message') then
+    package.loaded['windows.message']={WM_KILLFOCUS=8,WM_SETCURSOR=32,WM_KEYDOWN=256,WM_KEYUP=257,WM_CHAR=258,
+      WM_SYSKEYDOWN=260,WM_SYSKEYUP=261,WM_LBUTTONDOWN=513,WM_LBUTTONUP=514,WM_LBUTTONDBLCLK=515,
+      WM_RBUTTONDOWN=516,WM_RBUTTONUP=517,WM_RBUTTONDBLCLK=518,WM_MBUTTONDOWN=519,WM_MBUTTONUP=520,
+      WM_MBUTTONDBLCLK=521,WM_MOUSEWHEEL=522}
+end
+-- END INSTALL
+
 local imgui = require 'mimgui'
-local encoding = require 'encoding'
-encoding.default = 'CP1251'
-local u8 = encoding.UTF8
-local keys = require 'vkeys'
+local keys = {VK_ESCAPE=27}
 local ok_fa, fa = pcall(require, 'fAwesome6')
 
 -- Helpers for mimgui labels and button sizing.
@@ -43,7 +181,7 @@ local window_target = false
 local window_alpha = 0.0
 local window_anim_clock = os.clock()
 
-local MANIFEST_URL = 'https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/dev/manifest.json'
+local MANIFEST_URL = 'https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/'..channel..'/manifest.json'
 local LOCAL_REFRESH_INTERVAL = 2.0
 local REMOTE_CHECK_INTERVAL = 3600
 local REMOTE_RETRY_AFTER_ERROR = 300
@@ -54,7 +192,7 @@ local WARN = 0xFFD166
 local ERR = 0xFF6666
 
 local workdir = getWorkingDirectory()
-local config_dir = workdir .. '\\config\\modio_manager_dev'
+local config_dir = workdir .. '\\config\\modio_manager'..(parallel and '_dev' or '')
 local tmp_dir = config_dir .. '\\tmp'
 local seen_scripts_path = config_dir .. '\\seen_scripts.json'
 local manifest_cache_path = config_dir .. '\\manifest_cache.json'
@@ -92,7 +230,7 @@ local function emptyManifest()
             file = 'modio_manager.lua',
             version = MANAGER_VERSION,
             updated_at = '-',
-            url = 'https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/dev/modio_manager.lua'
+            url = 'https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/'..channel..'/modio_manager.lua'
         },
         scripts = {},
         news = {}
@@ -254,7 +392,7 @@ function main()
     ensureDir(tmp_dir)
     loadSeenScripts()
     if not loadManifestFromFile(manifest_cache_path, false) then
-        loadManifestFromFile(workdir..'\\modio_ui\\default.json',false)
+        loadManifestFromFile(uiDir..'\\default.json',false)
     end
     if type(manifest.scripts) == 'table' and #manifest.scripts > 0 then
         using_cached_manifest = true
@@ -262,9 +400,9 @@ function main()
     end
     refreshLocalState()
 
-    local chunk=loadfile(workdir..'\\modio_ui\\bridge.lua')
+    local chunk=loadfile(uiDir..'\\bridge.lua')
     if chunk then
-        local ok,uiModule=pcall(chunk,submit)
+        local ok,uiModule=pcall(chunk,submit,uiDir,u8)
         if ok then html=uiModule else print('Modio UI: '..tostring(uiModule)) end
     end
     local function openManager()
@@ -1777,7 +1915,7 @@ function handleManifestFailure(reason, silent)
     next_remote_check_at = os.time() + REMOTE_RETRY_AFTER_ERROR
 
     local ok, err = loadManifestFromFile(manifest_cache_path, false)
-    if not ok then ok=loadManifestFromFile(workdir..'\\modio_ui\\default.json',false) end
+    if not ok then ok=loadManifestFromFile(uiDir..'\\default.json',false) end
     if ok then
         using_cached_manifest = true
         last_error = ''
@@ -2142,6 +2280,17 @@ function loadManifestFromFile(path, strict)
         return false
     end
 
+    if type(data.manager)~='table' or type(data.manager.version)~='string' then return false,'Нет версии менеджера' end
+    local function versionNumber(v)
+        local a,b,c=v:match('^(%d+)%.(%d+)%.(%d+)$')
+        return a and (tonumber(a)*1000000+tonumber(b)*1000+tonumber(c)) or 0
+    end
+    if versionNumber(data.manager.version)<versionNumber(MANAGER_VERSION) then return false,'Каталог старее менеджера' end
+    local function channelURL(url)
+        if parallel and type(url)=='string' then return (url:gsub('/refs/heads/main/','/refs/heads/dev/',1)) end
+        return url
+    end
+    data.manager.url=channelURL(data.manager.url)
     if type(data.manager)~='table' or data.manager.url~=MANIFEST_URL:gsub('manifest%.json$', 'modio_manager.lua') then return false,'Ссылка менеджера не соответствует ветке' end
     local ids, files = {}, {}
     local base = MANIFEST_URL:gsub('manifest%.json$', 'scripts/')
@@ -2152,6 +2301,7 @@ function loadManifestFromFile(path, strict)
             or ids[item.id] or files[item.file:lower()] then
             return false, 'Неверное имя файла или повторяющийся скрипт'
         end
+        item.url=channelURL(item.url)
         if item.url ~= base .. item.file then return false, 'Неверный URL скрипта' end
         ids[item.id], files[item.file:lower()] = true, true
     end

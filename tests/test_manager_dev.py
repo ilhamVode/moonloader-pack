@@ -8,12 +8,14 @@ root = Path(__file__).resolve().parents[1]
 catalog = json.loads((root / 'manifest.json').read_text(encoding='utf8'))
 lua = LuaRuntime()
 code = (root / 'modio_manager.lua').read_text(encoding='utf8')
+lua.compile(code)
+code = code.split('-- BEGIN INSTALL')[0] + code.split('-- END INSTALL')[1]
 lua.compile((root / 'modio_ui/bridge.lua').read_text(encoding='utf8'))
 assert "local MANAGER_VERSION = '%s'" % catalog['manager']['version'] in code
 for item in catalog['scripts']:
     assert item['category'] and item['emoji']
     assert (root/'scripts'/item['file']).is_file()
-    assert item['url'].endswith('/dev/scripts/'+item['file'])
+    assert item['url'].endswith('/main/scripts/'+item['file'])
 with tempfile.TemporaryDirectory() as folder:
     tmp = Path(folder)
     tmp.joinpath('config','modio_manager_dev','tmp').mkdir(parents=True)
@@ -48,8 +50,16 @@ with tempfile.TemporaryDirectory() as folder:
         callback(0,58)
     end
     """)
+    lua.execute(code.replace("== 'modio_mirror.lua'", "== 'modio_manager.lua'",1) + r"""
+    assert(not parallel and loadManifestFromFile(manifestPath,true))
+    assert(manifest.manager.url:find('/main/',1,true))
+    assert(config_dir:match('modio_manager$'))
+    """)
     lua.execute(code + r"""
+    assert(parallel and config_dir:match('modio_manager_dev$'))
     assert(loadManifestFromFile(manifestPath,true))
+    assert(manifest.manager.url:find('/dev/',1,true))
+    assert(manifest.scripts[1].url:find('/dev/scripts/',1,true))
     html={reply=function(s)result=s end}
     local function call(op,targets)
         result=nil

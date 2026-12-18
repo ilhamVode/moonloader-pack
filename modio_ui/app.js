@@ -413,13 +413,14 @@ function confirmAction(op, chosen, label) {
       "</button></div>",
   );
 }
-async function request(op, chosen = []) {
+async function request(op, chosen = [], command) {
   if (!inGame) return "preview";
   const r = await fetch("action", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       op,
+      command,
       ids: op === "favorites" ? prefs.fav : undefined,
       targets: chosen.map(({ id, file, version, installed }) => ({
         id,
@@ -470,11 +471,91 @@ async function perform(op, chosen = []) {
     document.body.classList.remove("working");
   }
 }
-function notify(t) {
-  $("#toast").textContent = t;
-  $("#toast").hidden = false;
+function normalizedStatus(status) {
+  const value = String(status?.official ?? status).toLowerCase();
+  if (["actual", "ok", "active", "0"].includes(value)) return "actual";
+  if (["broken", "inactive"].includes(value)) return "broken";
+  return value === "outdated" ? "outdated" : "unknown";
+}
+const brokenLast = (a, b) =>
+  Number(a.status === "broken") - Number(b.status === "broken");
+function defaultOrder(a, b) {
+  const own = (s) => String(s.author).includes("ModioZodio");
+  const priority = ["actual", "unknown", "outdated", "broken"];
+  const x = (a.name || a.id).toLowerCase(),
+    y = (b.name || b.id).toLowerCase();
+  return (
+    brokenLast(a, b) ||
+    Number(own(b)) - Number(own(a)) ||
+    priority.indexOf(a.status) - priority.indexOf(b.status) ||
+    (x < y ? -1 : x > y ? 1 : 0)
+  );
+}
+function guide(title, glyph, value, style) {
+  if (!value?.length) return "";
+  const lines = (
+    Array.isArray(value)
+      ? value
+      : String(value).split(
+          style === "steps" ? /\n+|(?<=[.!?])\s+(?=[А-ЯЁA-Z])/ : /\n+/,
+        )
+  )
+    .map((v) => v.trim())
+    .filter(Boolean);
+  return (
+    '<details class="guide ' +
+    style +
+    '"><summary>' +
+    icon(glyph) +
+    title +
+    icon("chevron-down") +
+    "</summary><ol>" +
+    lines
+      .map(
+        (line) =>
+          "<li><div>" +
+          esc(line.replace(/^[-•] +/, "")).replace(
+            /\/[a-zA-Z0-9_]+|\b[a-zA-Z]+(?:\.[a-zA-Z]+)+\b/g,
+            "<code>$&</code>",
+          ) +
+          "</div></li>",
+      )
+      .join("") +
+    "</ol></details>"
+  );
+}
+function notify(t, command) {
+  const el = $("#toast");
   clearTimeout(timer);
-  timer = setTimeout(() => ($("#toast").hidden = true), 3300);
+  el.getAnimations().forEach((a) => a.cancel());
+  el.innerHTML =
+    icon(command ? "circle-check" : "info-circle") +
+    "<span>" +
+    esc(t) +
+    "</span>" +
+    (command ? "<code>" + esc(command) + "</code>" : "");
+  el.classList.toggle("success", !!command);
+  el.hidden = false;
+  const frames = [
+    { opacity: 0, translate: "0 10px" },
+    { opacity: 1, translate: "0 0" },
+  ];
+  if (motionOK) el.animate(frames, { duration: 205, easing: "ease-out" });
+  timer = setTimeout(
+    async () => {
+      if (motionOK)
+        try {
+          await el.animate(frames.reverse(), {
+            duration: 190,
+            easing: "ease-in",
+          }).finished;
+        } catch {
+          return;
+        }
+      el.hidden = true;
+    },
+    command ? 1750 : 3000,
+  );
 }
 function modal(title, body) {
   dialog.innerHTML =
@@ -498,6 +579,7 @@ async function sync(manual = false) {
     items = data.scripts
       .map((s, i) => ({
         ...s,
+        status: normalizedStatus(s.status),
         em: typeof s.emoji === "string" && s.emoji.trim() ? s.emoji : "📦",
         cat:
           typeof s.category === "string" && s.category.trim()
@@ -506,19 +588,7 @@ async function sync(manual = false) {
         short: s.summary || s.description.split(". ")[0] + ".",
         tint: colors[(s.order ?? i) % colors.length],
       }))
-      .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
-    const old = $("#category").value;
-    $("#category").innerHTML = [
-      "Все категории",
-      ...new Set(items.map((s) => s.cat)),
-    ]
-      .map((c) => "<option>" + esc(c) + "</option>")
-      .join("");
-    $("#category").value = [...$("#category").options].some(
-      (o) => o.value === old,
-    )
-      ? old
-      : "Все категории";
+      .sort(defaultOrder);
     $(".sync").innerHTML =
       icon("circle-check") +
       "Последняя проверка в " +
@@ -598,13 +668,11 @@ function render() {
   const q = search.value.trim().toLowerCase();
   const rows = base
     .filter(groups[tab])
-    .filter(
-      (s) =>
-        (!$("#category").selectedIndex || s.cat === $("#category").value) &&
-        [s.name, s.author, s.description, s.file, s.cat, ...(s.commands || [])]
-          .join(" ")
-          .toLowerCase()
-          .includes(q),
+    .filter((s) =>
+      [s.name, s.author, s.description, s.file, s.cat, ...(s.commands || [])]
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
     );
   const sort = $("#sort").selectedIndex;
   if (sort)
@@ -615,6 +683,7 @@ function render() {
           ? String(b.updated_at).localeCompare(a.updated_at)
           : Number(b.installed) - Number(a.installed),
     );
+  if (sort) rows.sort(brokenLast);
   setText($("#total"), rows.length);
   const n = 5,
     pages = Math.ceil(rows.length / n);
@@ -660,7 +729,7 @@ function render() {
     '<div class="empty">' +
       icon(tab === 3 ? "star" : "search") +
       "<h2>" +
-      (q || $("#category").selectedIndex
+      (q
         ? "Ничего не найдено"
         : [
             "Нет скриптов",
@@ -774,21 +843,9 @@ function detail() {
           )
           .join("")
       : "") +
-    [
-      ["Как использовать", s.usage],
-      ["Возможности", s.features?.join("\n")],
-      ["Примечания", s.notes],
-    ]
-      .map(([k, v]) =>
-        v
-          ? "<details><summary>" +
-            k +
-            "</summary><p>" +
-            esc(v) +
-            "</p></details>"
-          : "",
-      )
-      .join("") +
+    guide("Как использовать", "device-gamepad-2", s.usage, "steps") +
+    guide("Возможности", "bolt", s.features, "features") +
+    guide("Примечания", "info-circle", s.notes, "notes") +
     "</section></div>" +
     '<div class="actions">' +
     (s.status === "broken"
@@ -805,7 +862,6 @@ function detail() {
 }
 function reset() {
   search.value = "";
-  $("#category").selectedIndex = 0;
   $("#sort").selectedIndex = 0;
   page = 1;
   $("#list").scrollTop = 0;
@@ -896,14 +952,25 @@ document.onclick = async (e) => {
       return risks();
     case "confirm-purge":
       return confirmAction("purge", targets, "Удалить все");
-    case "copy":
+    case "copy": {
+      const command = b.querySelector("code").textContent;
       try {
-        await navigator.clipboard.writeText(b.textContent);
-        notify("Команда скопирована");
+        if (inGame) {
+          if ((await request("copy", [], command)) !== "ok") throw Error();
+        } else await navigator.clipboard.writeText(command);
+        b.classList.add("copied");
+        b.querySelector("svg").outerHTML = icon("check");
+        clearTimeout(b.resetTimer);
+        b.resetTimer = setTimeout(() => {
+          b.classList.remove("copied");
+          b.querySelector("svg").outerHTML = icon("copy");
+        }, 1900);
+        notify("Команда скопирована", command);
       } catch {
-        notify(b.textContent);
+        notify("Не удалось скопировать команду. Повторите попытку.");
       }
       return;
+    }
     case "try":
       if (data.available && data.manager !== data.available)
         return notify(errors.manager);
