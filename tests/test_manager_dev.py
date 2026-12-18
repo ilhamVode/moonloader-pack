@@ -63,6 +63,17 @@ with tempfile.TemporaryDirectory() as folder:
     assert(parallel and config_dir:match('modio_manager_dev$'))
     assert(loadManifestFromFile(manifestPath,true))
     assert(manifest.manager.url:find('/dev/',1,true))
+    local copied
+    function setClipboardText(value) copied=value end
+    function getClipboardText() return copied end
+    assert(submit({op='copy',command='/autoroulette'})=='ok')
+    assert(copied=='/autoroulette')
+    assert(submit({op='copy',command='/unknown'})=='invalid')
+    assert(submit({op='copy',command='/autoroulette extra'})=='invalid')
+    function getClipboardText() return '' end
+    assert(submit({op='copy',command='/ctrllkm'})=='clipboard')
+    function setClipboardText() error('busy') end
+    assert(submit({op='copy',command='/ctrllkm'})=='clipboard')
     local root='https://raw.githubusercontent.com/ilhamVode/moonloader-pack/dev/'
     for _,url in ipairs({MANIFEST_URL,manifest.manager.url,manifest.scripts[1].url}) do
         local direct=cacheBustUrl(url)

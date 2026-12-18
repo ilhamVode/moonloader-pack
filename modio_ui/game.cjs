@@ -198,9 +198,21 @@ app
               )
             )
               return new Response("invalid");
+            // The game owns the foreground window. Prefer its clipboard API.
+            const result = await action({ op: "copy", command: cmd });
+            if (result === "ok" || result === "invalid")
+              return new Response(result);
             const { clipboard } = require("electron");
-            clipboard.writeText(cmd);
-            return new Response(clipboard.readText() === cmd ? "ok" : "error");
+            for (const delay of [30, 80, 160]) {
+              await new Promise((resolve) => setTimeout(resolve, delay));
+              try {
+                clipboard.writeText(cmd);
+                if (clipboard.readText() === cmd) return new Response("ok");
+              } catch {
+                // Another application may briefly hold the Windows clipboard.
+              }
+            }
+            return new Response("clipboard");
           }
           if (body.op === "favorites") {
             saveFavorites(body.ids);

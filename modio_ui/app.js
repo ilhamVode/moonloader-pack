@@ -1,13 +1,17 @@
 const $ = (q) => document.querySelector(q),
   dialog = $("dialog"),
   search = $("[type=search]");
+const dangerIcon =
+  '<svg class="danger-icon" aria-hidden="true" viewBox="0 0 24 24"><path fill="url(#danger-red)" stroke="none" d="M9.85 3.65a2.5 2.5 0 0 1 4.3 0l9 15.1A2.5 2.5 0 0 1 21 22H3a2.5 2.5 0 0 1-2.15-3.25Z"/><path stroke="#380f20" stroke-width="2.4" d="M12 9v4.5m0 4v.1"/></svg>';
 const icon = (name) =>
-  '<svg aria-hidden="true" class="' +
-  (name === "search" || name === "settings" ? "icon-" : "") +
-  name +
-  '"><use href="icons.svg#' +
-  name +
-  '"/></svg>';
+  name === "alert-triangle"
+    ? dangerIcon
+    : '<svg aria-hidden="true" class="' +
+      (name === "search" || name === "settings" ? "icon-" : "") +
+      name +
+      '"><use href="icons.svg#' +
+      name +
+      '"/></svg>';
 document
   .querySelectorAll("i")
   .forEach((i) => (i.outerHTML = icon(i.dataset.icon)));
@@ -361,7 +365,8 @@ function riskCard(s) {
     esc(s.name) +
     "</strong><code>" +
     esc(s.file) +
-    "</code><p>" +
+    '</code><p class="warn">' +
+    dangerIcon +
     esc(s.warning || "Использование может привести к блокировке аккаунта.") +
     "</p></div></div>"
   );
@@ -401,6 +406,7 @@ function confirmAction(op, chosen, label) {
       (list ? '<ul class="files">' + list + "</ul>" : "") +
       (!deleting && chosen[0]?.forbidden
         ? '<p class="warn">' +
+          dangerIcon +
           esc(chosen[0].warning || "Скрипт запрещён.") +
           "</p>"
         : "") +
@@ -445,7 +451,9 @@ function updateSummary() {
   if (data.available && data.manager !== data.available)
     return "Доступен Modio Manager " + ver(data.available);
   const count = items.filter(outdated).length;
-  return count ? "Доступно обновлений скриптов — " + count : "Новых обновлений нет";
+  return count
+    ? "Доступно обновлений скриптов — " + count
+    : "Новых обновлений нет";
 }
 async function perform(op, chosen = []) {
   if (working) return;
@@ -586,6 +594,7 @@ async function sync(manual = false) {
     const r = await fetch("catalog");
     if (!r.ok) throw Error();
     data = await r.json();
+    setText($(".build b"), ver(data.manager));
     if (inGame) prefs.fav = data.favorites || [];
     items = data.scripts
       .map((s, i) => ({
@@ -607,9 +616,11 @@ async function sync(manual = false) {
         hour: "2-digit",
         minute: "2-digit",
       });
-    b.innerHTML = icon("refresh") + (data.available && data.manager !== data.available
-      ? "Обновить до " + esc(ver(data.available))
-      : "Проверить обновления");
+    b.innerHTML =
+      icon("refresh") +
+      (data.available && data.manager !== data.available
+        ? "Обновить до " + esc(ver(data.available))
+        : "Проверить обновления");
     render();
     if (manual) notify("Локальные версии сверены с каталогом.");
     if (inGame) {
@@ -797,6 +808,7 @@ function detail() {
     "</span></div><section>" +
     (s.forbidden
       ? '<p class="warn">' +
+        dangerIcon +
         esc(s.warning || "Скрипт помечен как запрещённый.") +
         "</p>"
       : "") +
@@ -955,16 +967,19 @@ document.onclick = async (e) => {
         if (inGame) {
           if ((await request("copy", [], command)) !== "ok") throw Error();
         } else await navigator.clipboard.writeText(command);
+      } catch {
+        notify("Буфер обмена недоступен. Команда — " + command);
+        return;
+      }
+      notify("Команда скопирована", command);
+      if (b.isConnected) {
         b.classList.add("copied");
         b.querySelector("svg").outerHTML = icon("check");
         clearTimeout(b.resetTimer);
         b.resetTimer = setTimeout(() => {
           b.classList.remove("copied");
-          b.querySelector("svg").outerHTML = icon("copy");
+          if (b.isConnected) b.querySelector("svg").outerHTML = icon("copy");
         }, 1900);
-        notify("Команда скопирована", command);
-      } catch {
-        notify("Не удалось скопировать команду. Повторите попытку.");
       }
       return;
     }

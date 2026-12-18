@@ -1,4 +1,4 @@
-local MANAGER_VERSION = '1.10.1'
+local MANAGER_VERSION = '1.10.2'
 local parallel = thisScript().filename:lower() == 'modio_mirror.lua'
 local LAYOUT_FIX_BUILD = 'fixed-scroll-layout-2026-06-16-v4'
 
@@ -21,7 +21,7 @@ function u8:decode(text)
     end))
 end
 -- BEGIN INSTALL
-local uiHash='e64d82c4e1e649732f7a57a2828a059bcd97c2333e92e7a4ef4f05f0d4dee907'
+local uiHash='1aa9f35ce5fb9fae9179d06d5273daead99a00d6b977bb965015605695ee2ec5'
 local runtime=(os.getenv('LOCALAPPDATA') or '')..'\\ModioMirror\\runtime\\node_modules\\'
 local function ready()
     local marker=io.open(uiDir..'\\ready','r')
@@ -45,7 +45,7 @@ if not ready() then
 $ErrorActionPreference='Stop'
 $root=(Get-Location).Path
 [Environment]::CurrentDirectory=$root
-$ui=Join-Path $root 'modio_ui_1.10.1'
+$ui=Join-Path $root 'modio_ui_1.10.2'
 $modules=Join-Path $env:LOCALAPPDATA 'ModioMirror\runtime\node_modules'
 $work=Join-Path $env:TEMP ('modio-'+[guid]::NewGuid())
 $lock=New-Object System.Threading.Mutex($false,'Local\ModioInstall')
@@ -70,8 +70,8 @@ try{
     [IO.Directory]::CreateDirectory($work)|Out-Null
     $bundle=Join-Path $work 'ui'
     $base='https://raw.githubusercontent.com/ilhamVode/moonloader-pack/'
-    $zip='/dist/modio-ui-1.10.1.zip'
-    $hash='e64d82c4e1e649732f7a57a2828a059bcd97c2333e92e7a4ef4f05f0d4dee907'
+    $zip='/dist/modio-ui-1.10.2.zip'
+    $hash='1aa9f35ce5fb9fae9179d06d5273daead99a00d6b977bb965015605695ee2ec5'
     try{Fetch ($base+'@CHANNEL@'+$zip) $hash $bundle}
     catch{Fetch ($base+'dev'+$zip) $hash $bundle}
     if(!(Test-Path 'lib\mimgui\init.lua') -or !(Test-Path 'lib\mimgui\cimguidx9.dll')){
@@ -333,7 +333,29 @@ local function download(url,tmp,callback,timeout)
     if not ok then attempt.fail() end
 end
 
+-- Accept only the command token from a visible catalogue entry.
+local function copyCommand(cmd)
+    if type(cmd)~='string' or not cmd:match('^/[%w_%-]+$') then return 'invalid' end
+    for _,item in ipairs(manifest.scripts or {}) do
+        if not item.hidden and type(item.commands)=='table' then
+            for _,line in ipairs(item.commands) do
+                if type(line)=='string' and line:match('^%s*(%S+)')==cmd then
+                    local ok,result=pcall(setClipboardText,cmd)
+                    if not ok or result==false then return 'clipboard' end
+                    if type(getClipboardText)=='function' then
+                        local read,value=pcall(getClipboardText)
+                        if not read or value~=cmd then return 'clipboard' end
+                    end
+                    return 'ok'
+                end
+            end
+        end
+    end
+    return 'invalid'
+end
+
 local function submit(payload)
+    if payload.op=='copy' then return copyCommand(payload.command) end
     if request or checking or busy then return 'busy' end
     request = {body=payload}
 end
