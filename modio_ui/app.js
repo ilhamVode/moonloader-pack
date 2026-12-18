@@ -596,24 +596,9 @@ async function sync(manual = false) {
         hour: "2-digit",
         minute: "2-digit",
       });
-    $(".connection").innerHTML =
-      "<div>" +
-      icon("device-gamepad-2") +
-      "Arizona RP</div><div>" +
-      icon("cube") +
-      "MoonLoader " +
-      (data.live ? icon("circle-check") : "—") +
-      '</div><button class="manager-link" data-do="manager" title="История менеджера">Modio Manager ' +
-      esc(ver(data.manager)) +
-      icon("chevron-right") +
-      "</button>";
-    if (data.available && data.manager !== data.available)
-      $(".connection").innerHTML +=
-        '<button data-do="upgrade" class="primary">' +
-        icon("refresh") +
-        "Обновить " +
-        esc(ver(data.available)) +
-        "</button>";
+    b.innerHTML = icon("refresh") + (data.available && data.manager !== data.available
+      ? "Обновить менеджер"
+      : "Проверить обновления");
     render();
     if (manual) notify("Локальные версии сверены с каталогом.");
     if (inGame) {
@@ -900,6 +885,8 @@ document.onclick = async (e) => {
   if (d.page) page = +d.page;
   switch (d.do) {
     case "sync":
+      if (data?.available && data.manager !== data.available)
+        return confirmAction("manager", [], "Обновить");
       return perform("refresh");
     case "settings":
       return settings();
@@ -907,8 +894,6 @@ document.onclick = async (e) => {
       return dialog.close();
     case "back":
       return $("article").classList.remove("open");
-    case "upgrade":
-      return confirmAction("manager", [], "Обновить");
     case "reset":
       tab = 0;
       $("#author").checked = false;

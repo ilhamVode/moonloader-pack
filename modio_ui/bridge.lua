@@ -174,12 +174,13 @@ local function loading(x,y)
     draw:AddRectFilled(vec(x,y),vec(x+w,y+h),tint(.055,.061,.112),16,0)
     local cx,cy=x+w/2,y+h/2
     local violet=tint(.46,.29,.96)
-    draw:AddRectFilled(vec(cx-29,cy-85),vec(cx+29,cy-27),violet,15,0)
-    local pts={{-17,11},{-8,-11},{0,10},{9,-11},{17,11}}
-    for i=1,4 do
+    draw:AddRectFilled(vec(cx-29,cy-85),vec(cx+29,cy-27),tint(.13,.114,.235),12,0)
+    local pts={{-16,15},{-16,-14},{0,5},{16,-14}}
+    for i=1,3 do
         local a,b=pts[i],pts[i+1]
         draw:AddLine(vec(cx+a[1],cy-56+a[2]),vec(cx+b[1],cy-56+b[2]),tint(1,1,1),5)
     end
+    draw:AddLine(vec(cx+16,cy-57),vec(cx+16,cy-41),tint(.66,.54,1),5)
     local function caption(text,dy,scale)
         imgui.SetWindowFontScale(scale)
         imgui.SetCursorPos(vec((w-imgui.CalcTextSize(text).x)/2,h/2+dy))

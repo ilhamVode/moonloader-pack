@@ -54,7 +54,6 @@ footer,
 footer div,
 .actions,
 .confirm,
-.connection div,
 .sync,
 .ok,
 .bad {
@@ -69,19 +68,6 @@ header {
   border-bottom: 1px solid var(--line);
   gap: 14px;
 }
-.logo {
-  display: grid;
-  place-items: center;
-  font: italic 950 2.25em Inter;
-  color: white;
-  width: 1.55em;
-  height: 1.55em;
-  border-radius: 30%;
-  background: linear-gradient(140deg, #a174ff, #5324ea 65%, #321775);
-  box-shadow:
-    inset 0 1px 3px #d1bfff,
-    0 0 26px #7036ff45;
-}
 header strong {
   font-size: 1.45em;
   letter-spacing: -0.04em;
@@ -94,6 +80,21 @@ small {
 }
 .space {
   flex: 1;
+}
+.logo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 3.45em;
+  height: 3.45em;
+  border-radius: 12px;
+  background: #211d3c;
+  border: 1px solid #49416e;
+}
+.logo svg {
+  width: 76%;
+  height: 76%;
+  stroke: none;
 }
 svg {
   width: 1.35em;
@@ -198,8 +199,7 @@ nav {
   display: grid;
   gap: 7px;
 }
-nav button,
-.settings {
+nav button {
   width: 100%;
   background: transparent;
   justify-content: flex-start;
@@ -209,8 +209,7 @@ nav button,
   border-color: transparent;
   color: #e2e4f4;
 }
-nav button svg,
-.settings svg {
+nav button svg {
   color: #c1c6e6;
   width: 1.5em;
   height: 1.5em;
@@ -281,27 +280,6 @@ input[type="checkbox"]:after {
 }
 input:checked:after {
   transform: translateX(1.12em);
-}
-.connection {
-  background: #1a1d31e6;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 0.55em 1em 1em;
-  margin-bottom: 0.6em;
-}
-.connection div {
-  height: 2.8em;
-  font-weight: 600;
-}
-.connection svg {
-  color: #b6a3ff;
-}
-.connection .circle-check {
-  margin-left: auto;
-}
-.connection small {
-  border-top: 1px solid #343852;
-  padding-top: 0.85em;
 }
 main {
   display: flex;
@@ -955,20 +933,6 @@ nav button {
     padding-inline: 0.55em;
   }
 }
-.logo {
-  flex-shrink: 0;
-  background: linear-gradient(145deg, #9168ff, #4a27c0 60%, #23174f);
-  box-shadow:
-    inset 0 1px 2px #dbcaff9c,
-    0 4px 18px #572aff36;
-}
-.logo svg {
-  width: 79%;
-  height: 79%;
-  stroke-width: 6;
-  stroke: #f6f1ff;
-  filter: drop-shadow(0 2px 3px #3b1e8d);
-}
 .page-size {
   position: relative;
   display: inline-flex;
@@ -1195,7 +1159,6 @@ input[type="checkbox"]:checked::after {
   margin-top: 1.2em;
 }
 .risk,
-.manager-link,
 .history-link {
   width: 100%;
   justify-content: flex-start;
@@ -1210,23 +1173,8 @@ input[type="checkbox"]:checked::after {
   background: #392d22a8;
   border-color: #72513680;
 }
-.manager-link {
-  border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  background: none;
-  padding: 0;
-  height: 2.75em;
-  margin-top: 0.35em;
-  color: #c5c9e3;
-  font-size: 0.87em;
-}
-.manager-link svg,
 .history-link .chevron-right {
   margin-left: auto;
-}
-.connection {
-  padding-bottom: 0.25em;
 }
 .history-link {
   padding: 0 0.9em;
@@ -1237,8 +1185,7 @@ input[type="checkbox"]:checked::after {
   height: 2.8em;
   font-size: 0.95em;
 }
-.history-link:hover,
-.manager-link:hover {
+.history-link:hover {
   color: white;
 }
 .script-icon {
@@ -1377,17 +1324,11 @@ dialog .heading button {
   margin-bottom: 0.35em;
 }
 @media (max-width: 1200px) {
-  .manager-link {
-    font-size: 0.78em;
-  }
   .filters {
     padding-inline: 0;
   }
   .risk {
     font-size: 10.5px;
-  }
-  .connection {
-    padding-inline: 0.65em;
   }
 }
 @media (max-width: 750px) {
@@ -1628,9 +1569,6 @@ dialog:has([data-op]) p {
   .filters {
     margin-top: 0.8em;
     padding-block: 1em;
-  }
-  .connection div {
-    height: 2.4em;
   }
 }
 .row .starBtn:hover:not(:disabled),
