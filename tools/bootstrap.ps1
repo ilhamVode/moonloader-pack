@@ -1,8 +1,9 @@
 $ErrorActionPreference='Stop'
 $root=(Get-Location).Path
 [Environment]::CurrentDirectory=$root
-$ui=Join-Path $root 'modio_ui'
-if('@CHANNEL@' -eq 'dev'){$ui=Join-Path $root 'modio_mirror'}
+$config=Join-Path $root 'config\modio_manager'
+if('@CHANNEL@' -eq 'dev'){$config=Join-Path $root 'config\modio_manager_dev'}
+$ui=Join-Path $config 'ui'
 $modules=Join-Path $env:LOCALAPPDATA 'ModioMirror\runtime\node_modules'
 $work=Join-Path $env:TEMP ('modio-'+[guid]::NewGuid())
 $lock=New-Object System.Threading.Mutex($false,'Local\ModioInstall')
@@ -66,7 +67,8 @@ try{
     }
     [IO.File]::WriteAllText($marker,$hash)
 }catch{
-    [IO.File]::WriteAllText((Join-Path $root 'modio-@CHANNEL@-install-error.txt'),$_.Exception.Message)
+    [IO.Directory]::CreateDirectory($config)|Out-Null
+    [IO.File]::WriteAllText((Join-Path $config 'install-error.txt'),$_.Exception.Message)
 }finally{
     if($held){$lock.ReleaseMutex()}
     $lock.Dispose()

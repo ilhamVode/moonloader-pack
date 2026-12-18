@@ -54,14 +54,14 @@ with tempfile.TemporaryDirectory() as folder:
     """)
     lua.globals().currentFile = 'modio_manager.lua'
     lua.execute(code + r"""
-    assert(uiDir==folder..'\\modio_ui')
+    assert(uiDir==folder..'\\config\\modio_manager\\ui')
     assert(not parallel and loadManifestFromFile(manifestPath,true))
     assert(manifest.manager.url:find('/main/',1,true))
     assert(config_dir:match('modio_manager$'))
     """)
     lua.globals().currentFile = 'modio_mirror.lua'
     lua.execute(code + r"""
-    assert(uiDir==folder..'\\modio_mirror')
+    assert(uiDir==folder..'\\config\\modio_manager_dev\\ui')
     assert(parallel and config_dir:match('modio_manager_dev$'))
     assert(loadManifestFromFile(manifestPath,true))
     assert(manifest.manager.url:find('/dev/',1,true))

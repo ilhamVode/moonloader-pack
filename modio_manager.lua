@@ -1,4 +1,4 @@
-local MANAGER_VERSION = '1.10.5'
+local MANAGER_VERSION = '1.10.6'
 local parallel = thisScript().filename:lower() == 'modio_mirror.lua'
 local LAYOUT_FIX_BUILD = 'fixed-scroll-layout-2026-06-16-v4'
 
@@ -10,7 +10,9 @@ script_properties('work-in-pause')
 require 'lib.moonloader'
 
 local channel=parallel and 'dev' or 'main'
-local uiDir=getWorkingDirectory()..(parallel and '\\modio_mirror' or '\\modio_ui')
+local workdir = getWorkingDirectory()
+local config_dir = workdir .. '\\config\\modio_manager'..(parallel and '_dev' or '')
+local uiDir=config_dir..'\\ui'
 local u8={}
 function u8:decode(text)
     return (text:gsub('[\194-\244][\128-\191]+',function(c)
@@ -21,7 +23,7 @@ function u8:decode(text)
     end))
 end
 -- BEGIN INSTALL
-local uiHash='b00f27e78ee0945318732462bff15d9f7e1a17fcaf685970f19ca07c2517bfe2'
+local uiHash='9eebfc0ef586d49f0dbed9332407525f86f2edb6fe52c80eed684961bed8b67b'
 local runtime=(os.getenv('LOCALAPPDATA') or '')..'\\ModioMirror\\runtime\\node_modules\\'
 local function ready()
     local marker=io.open(uiDir..'\\ready','r')
@@ -45,8 +47,9 @@ if not ready() then
 $ErrorActionPreference='Stop'
 $root=(Get-Location).Path
 [Environment]::CurrentDirectory=$root
-$ui=Join-Path $root 'modio_ui'
-if('@CHANNEL@' -eq 'dev'){$ui=Join-Path $root 'modio_mirror'}
+$config=Join-Path $root 'config\modio_manager'
+if('@CHANNEL@' -eq 'dev'){$config=Join-Path $root 'config\modio_manager_dev'}
+$ui=Join-Path $config 'ui'
 $modules=Join-Path $env:LOCALAPPDATA 'ModioMirror\runtime\node_modules'
 $work=Join-Path $env:TEMP ('modio-'+[guid]::NewGuid())
 $lock=New-Object System.Threading.Mutex($false,'Local\ModioInstall')
@@ -71,8 +74,8 @@ try{
     [IO.Directory]::CreateDirectory($work)|Out-Null
     $bundle=Join-Path $work 'ui'
     $base='https://raw.githubusercontent.com/ilhamVode/moonloader-pack/'
-    $zip='/dist/modio-ui-1.10.5.zip'
-    $hash='b00f27e78ee0945318732462bff15d9f7e1a17fcaf685970f19ca07c2517bfe2'
+    $zip='/dist/modio-ui-1.10.6.zip'
+    $hash='9eebfc0ef586d49f0dbed9332407525f86f2edb6fe52c80eed684961bed8b67b'
     try{Fetch ($base+'@CHANNEL@'+$zip) $hash $bundle}
     catch{Fetch ($base+'dev'+$zip) $hash $bundle}
     if(!(Test-Path 'lib\mimgui\init.lua') -or !(Test-Path 'lib\mimgui\cimguidx9.dll')){
@@ -110,7 +113,8 @@ try{
     }
     [IO.File]::WriteAllText($marker,$hash)
 }catch{
-    [IO.File]::WriteAllText((Join-Path $root 'modio-@CHANNEL@-install-error.txt'),$_.Exception.Message)
+    [IO.Directory]::CreateDirectory($config)|Out-Null
+    [IO.File]::WriteAllText((Join-Path $config 'install-error.txt'),$_.Exception.Message)
 }finally{
     if($held){$lock.ReleaseMutex()}
     $lock.Dispose()
@@ -123,7 +127,7 @@ try{
         local ffi=require 'ffi'
         ffi.cdef[[long __stdcall ShellExecuteA(void*,const char*,const char*,const char*,const char*,int);]]
         local root=getWorkingDirectory()
-        local err=root..'\\modio-'..channel..'-install-error.txt'
+        local err=config_dir..'\\install-error.txt'
         os.remove(err)
         local function status(text) sampAddChatMessage('[Modio] '..u8:decode(text),0xBCADFF) end
         local cmd=parallel and 'modiom' or 'modio'
@@ -144,7 +148,7 @@ try{
                 if doesFileExist(err) then break end
             end
         end
-        status('Установка прервалась. Проверьте moonloader\\modio-'..channel..'-install-error.txt и перезапустите игру.')
+        status('Установка прервалась. Проверьте moonloader\\config\\modio_manager'..(parallel and '_dev' or '')..'\\install-error.txt и перезапустите игру.')
     end
     return
 end
@@ -205,8 +209,6 @@ local OK = 0x77DD77
 local WARN = 0xFFD166
 local ERR = 0xFF6666
 
-local workdir = getWorkingDirectory()
-local config_dir = workdir .. '\\config\\modio_manager'..(parallel and '_dev' or '')
 local tmp_dir = config_dir .. '\\tmp'
 local seen_scripts_path = config_dir .. '\\seen_scripts.json'
 local manifest_cache_path = config_dir .. '\\manifest_cache.json'

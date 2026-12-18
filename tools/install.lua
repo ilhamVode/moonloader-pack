@@ -26,7 +26,7 @@ if not ready() then
         local ffi=require 'ffi'
         ffi.cdef[[long __stdcall ShellExecuteA(void*,const char*,const char*,const char*,const char*,int);]]
         local root=getWorkingDirectory()
-        local err=root..'\\modio-'..channel..'-install-error.txt'
+        local err=config_dir..'\\install-error.txt'
         os.remove(err)
         local function status(text) sampAddChatMessage('[Modio] '..u8:decode(text),0xBCADFF) end
         local cmd=parallel and 'modiom' or 'modio'
@@ -47,7 +47,7 @@ if not ready() then
                 if doesFileExist(err) then break end
             end
         end
-        status('Установка прервалась. Проверьте moonloader\\modio-'..channel..'-install-error.txt и перезапустите игру.')
+        status('Установка прервалась. Проверьте moonloader\\config\\modio_manager'..(parallel and '_dev' or '')..'\\install-error.txt и перезапустите игру.')
     end
     return
 end

@@ -16,7 +16,8 @@ app.setPath("userData", profile);
 app.disableHardwareAcceleration();
 app.commandLine.appendSwitch("force-device-scale-factor", "1");
 process.env.MODIO_SCRIPT = scriptFile || "modio_manager.lua";
-process.env.MOONLOADER_DIR = path.dirname(__dirname);
+// Installed at moonloader/config/<manager>/ui. The catalogue scans moonloader.
+process.env.MOONLOADER_DIR = path.resolve(__dirname, "../../..");
 let win,
   ready = false,
   busy = false,
