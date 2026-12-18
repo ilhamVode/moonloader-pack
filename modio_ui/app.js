@@ -441,6 +441,12 @@ const errors = {
   preview: "Управление файлами доступно только в игре.",
   error: "Операция не завершена. Проверьте сообщение MoonLoader.",
 };
+function updateSummary() {
+  if (data.available && data.manager !== data.available)
+    return "Доступен Modio Manager " + ver(data.available);
+  const count = items.filter(outdated).length;
+  return count ? "Доступно обновлений скриптов — " + count : "Новых обновлений нет";
+}
 async function perform(op, chosen = []) {
   if (working) return;
   if (dialog.open) dialog.close();
@@ -449,13 +455,17 @@ async function perform(op, chosen = []) {
   document.body.classList.add("working");
   const button = $("[data-do=sync]");
   button.disabled = true;
+  const previous = button.innerHTML;
+  let synced = false;
+  if (op === "refresh") button.innerHTML = icon("refresh") + "Проверяю…";
   try {
     const result = await request(op, chosen);
-    await sync();
+    synced = await sync();
+    if (!synced) return;
     notify(
       result === "ok"
         ? {
-            refresh: "Каталог обновлён",
+            refresh: updateSummary(),
             delete: "Скрипт удалён",
             purge: "Запрещённые скрипты удалены",
             install: "Скрипт установлен",
@@ -466,6 +476,7 @@ async function perform(op, chosen = []) {
   } catch {
     notify(errors.error);
   } finally {
+    if (!synced) button.innerHTML = previous;
     working = false;
     button.disabled = false;
     document.body.classList.remove("working");
@@ -597,7 +608,7 @@ async function sync(manual = false) {
         minute: "2-digit",
       });
     b.innerHTML = icon("refresh") + (data.available && data.manager !== data.available
-      ? "Обновить менеджер"
+      ? "Обновить до " + esc(ver(data.available))
       : "Проверить обновления");
     render();
     if (manual) notify("Локальные версии сверены с каталогом.");
@@ -605,6 +616,7 @@ async function sync(manual = false) {
       await document.fonts.ready;
       document.title = "Modio Manager";
     }
+    return true;
   } catch (err) {
     console.error(err);
     notify("Не удалось прочитать каталог. Повторите проверку.");

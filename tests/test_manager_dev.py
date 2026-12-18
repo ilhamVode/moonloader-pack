@@ -61,6 +61,11 @@ with tempfile.TemporaryDirectory() as folder:
     assert(parallel and config_dir:match('modio_manager_dev$'))
     assert(loadManifestFromFile(manifestPath,true))
     assert(manifest.manager.url:find('/dev/',1,true))
+    local root='https://raw.githubusercontent.com/ilhamVode/moonloader-pack/dev/'
+    for _,url in ipairs({MANIFEST_URL,manifest.manager.url,manifest.scripts[1].url}) do
+        local direct=cacheBustUrl(url)
+        assert(direct:find(root,1,true)==1 and direct:find('?modio_ts=',1,true))
+    end
     assert(manifest.scripts[1].url:find('/dev/scripts/',1,true))
     html={reply=function(s)result=s end}
     local function call(op,targets)

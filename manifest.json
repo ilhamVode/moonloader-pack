@@ -3,7 +3,7 @@
   "name": "ModioZodio MoonLoader Pack",
   "owner": "ModioZodio",
   "homepage": "https://github.com/ilhamVode/moonloader-pack",
-  "updated_at": "2026-12-19 MSK (Modio Manager 1.10.1)",
+  "updated_at": "2026-12-19 MSK (Modio Manager 1.10.2)",
   "notes": "Менеджер MoonLoader-скриптов для Arizona RP: установка, обновление и удаление прямо из игры без ручного поиска файлов.",
   "news": [
     {
@@ -144,10 +144,18 @@
   ],
   "manager": {
     "file": "modio_manager.lua",
-    "version": "1.10.1",
+    "version": "1.10.2",
     "updated_at": "2026-12-19",
     "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/modio_manager.lua",
     "changelog": [
+      {
+        "version": "1.10.2",
+        "date": "2026-12-19",
+        "changes": [
+          "Исправили проверку обновлений, которая могла возвращать старый каталог GitHub.",
+          "Кнопка показывает ход проверки и доступную версию менеджера. Перед заменой файла менеджер сверяет его версию с каталогом."
+        ]
+      },
       {
         "version": "1.10.1",
         "date": "2026-12-19",
