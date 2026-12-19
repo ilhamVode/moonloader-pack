@@ -866,9 +866,10 @@ dialog p,
 }
 
 #list {
+  /* Allow for fractional pixel rounding across five rows at Windows display scales. */
   grid-auto-rows: minmax(
     105px,
-    min(145px, calc((100% - 4 * clamp(8px, 1.2vh, 16px)) / 5))
+    min(145px, calc((100% - 1px - 4 * clamp(8px, 1.2vh, 16px)) / 5))
   );
   align-content: start;
 }
@@ -1010,7 +1011,7 @@ input[type="search"] {
   #list {
     grid-auto-rows: minmax(
       max(82px, 5.9em),
-      min(145px, calc((100% - 4 * clamp(8px, 1.2vh, 16px)) / 5))
+      min(145px, calc((100% - 1px - 4 * clamp(8px, 1.2vh, 16px)) / 5))
     );
   }
 }

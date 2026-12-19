@@ -3,7 +3,7 @@
   "name": "ModioZodio MoonLoader Pack",
   "owner": "ModioZodio",
   "homepage": "https://github.com/ilhamVode/moonloader-pack",
-  "updated_at": "2026-12-19 MSK (Modio Manager 1.10.6)",
+  "updated_at": "2026-12-19 MSK (Modio Manager 1.10.7)",
   "notes": "Менеджер MoonLoader-скриптов для Arizona RP: установка, обновление и удаление прямо из игры без ручного поиска файлов.",
   "news": [
     {
@@ -144,10 +144,17 @@
   ],
   "manager": {
     "file": "modio_manager.lua",
-    "version": "1.10.6",
+    "version": "1.10.7",
     "updated_at": "2026-12-19",
     "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/modio_manager.lua",
     "changelog": [
+      {
+        "version": "1.10.7",
+        "date": "2026-12-19",
+        "changes": [
+          "При перелистывании каталога полоса прокрутки больше не мелькает, а карточки сохраняют ширину и плавно появляются."
+        ]
+      },
       {
         "version": "1.10.6",
         "date": "2026-12-19",

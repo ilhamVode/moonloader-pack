@@ -90,10 +90,12 @@ function tween(node, frames, duration = 220, delay = 0) {
   return effect;
 }
 function enter(node, delay = 0) {
+  // Start inside the list's top padding so the last row never extends its scroll range.
+  const offset = node.parentElement?.id === "list" ? -4 : 5;
   tween(
     node,
     [
-      { opacity: 0, transform: "translateY(5px)" },
+      { opacity: 0, transform: "translateY(" + offset + "px)" },
       { opacity: 1, transform: "translateY(0)" },
     ],
     240,
