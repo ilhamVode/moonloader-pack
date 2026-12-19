@@ -1,7 +1,9 @@
 $ErrorActionPreference='Stop'
 $root=(Get-Location).Path
 [Environment]::CurrentDirectory=$root
-$ui=Join-Path $root 'modio_ui_@VERSION@'
+$config=Join-Path $root 'config\modio_manager'
+if('@CHANNEL@' -eq 'dev'){$config=Join-Path $root 'config\modio_manager_dev'}
+$ui=Join-Path $config 'ui'
 $modules=Join-Path $env:LOCALAPPDATA 'ModioMirror\runtime\node_modules'
 $work=Join-Path $env:TEMP ('modio-'+[guid]::NewGuid())
 $lock=New-Object System.Threading.Mutex($false,'Local\ModioInstall')
@@ -54,10 +56,19 @@ try{
         Fetch '@NATIVE_URL@' '@NATIVE_HASH@' (Join-Path $modules '@koromix\koffi-win32-x64') 1
     }
     [IO.Directory]::CreateDirectory($ui)|Out-Null
-    Copy-Item (Join-Path $bundle '*') $ui -Force
-    [IO.File]::WriteAllText((Join-Path $ui 'ready'),$hash)
+    # Only replace package files. Keep the other channel, local files and loaded DLLs intact.
+    $marker=Join-Path $ui 'ready'
+    [IO.File]::WriteAllText($marker,'installing')
+    foreach($item in (Get-ChildItem -LiteralPath $bundle -File)){
+        $target=Join-Path $ui $item.Name
+        if((Test-Path -LiteralPath $target -PathType Leaf) -and
+            ((Get-FileHash -LiteralPath $target).Hash -eq (Get-FileHash -LiteralPath $item.FullName).Hash)){continue}
+        Copy-Item -LiteralPath $item.FullName -Destination $target -Force
+    }
+    [IO.File]::WriteAllText($marker,$hash)
 }catch{
-    [IO.File]::WriteAllText((Join-Path $root 'modio-@CHANNEL@-install-error.txt'),$_.Exception.Message)
+    [IO.Directory]::CreateDirectory($config)|Out-Null
+    [IO.File]::WriteAllText((Join-Path $config 'install-error.txt'),$_.Exception.Message)
 }finally{
     if($held){$lock.ReleaseMutex()}
     $lock.Dispose()

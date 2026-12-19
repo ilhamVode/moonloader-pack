@@ -1,4 +1,4 @@
-local MANAGER_VERSION = '1.10.0'
+local MANAGER_VERSION = '1.10.7'
 local parallel = thisScript().filename:lower() == 'modio_mirror.lua'
 local LAYOUT_FIX_BUILD = 'fixed-scroll-layout-2026-06-16-v4'
 
@@ -10,7 +10,9 @@ script_properties('work-in-pause')
 require 'lib.moonloader'
 
 local channel=parallel and 'dev' or 'main'
-local uiDir=getWorkingDirectory()..'\\modio_ui_'..MANAGER_VERSION
+local workdir = getWorkingDirectory()
+local config_dir = workdir .. '\\config\\modio_manager'..(parallel and '_dev' or '')
+local uiDir=config_dir..'\\ui'
 local u8={}
 function u8:decode(text)
     return (text:gsub('[\194-\244][\128-\191]+',function(c)
@@ -21,7 +23,7 @@ function u8:decode(text)
     end))
 end
 -- BEGIN INSTALL
-local uiHash='425c5dea33c38bd0169a84681c5a525e1d8f854a2d42459e269baba7eeed082b'
+local uiHash='29633635a355090ef3b25943592e06b665c56705862d8aa2e86057cecd0201b0'
 local runtime=(os.getenv('LOCALAPPDATA') or '')..'\\ModioMirror\\runtime\\node_modules\\'
 local function ready()
     local marker=io.open(uiDir..'\\ready','r')
@@ -45,7 +47,9 @@ if not ready() then
 $ErrorActionPreference='Stop'
 $root=(Get-Location).Path
 [Environment]::CurrentDirectory=$root
-$ui=Join-Path $root 'modio_ui_1.10.0'
+$config=Join-Path $root 'config\modio_manager'
+if('@CHANNEL@' -eq 'dev'){$config=Join-Path $root 'config\modio_manager_dev'}
+$ui=Join-Path $config 'ui'
 $modules=Join-Path $env:LOCALAPPDATA 'ModioMirror\runtime\node_modules'
 $work=Join-Path $env:TEMP ('modio-'+[guid]::NewGuid())
 $lock=New-Object System.Threading.Mutex($false,'Local\ModioInstall')
@@ -70,8 +74,8 @@ try{
     [IO.Directory]::CreateDirectory($work)|Out-Null
     $bundle=Join-Path $work 'ui'
     $base='https://raw.githubusercontent.com/ilhamVode/moonloader-pack/'
-    $zip='/dist/modio-ui-1.10.0.zip'
-    $hash='425c5dea33c38bd0169a84681c5a525e1d8f854a2d42459e269baba7eeed082b'
+    $zip='/dist/modio-ui-1.10.7.zip'
+    $hash='29633635a355090ef3b25943592e06b665c56705862d8aa2e86057cecd0201b0'
     try{Fetch ($base+'@CHANNEL@'+$zip) $hash $bundle}
     catch{Fetch ($base+'dev'+$zip) $hash $bundle}
     if(!(Test-Path 'lib\mimgui\init.lua') -or !(Test-Path 'lib\mimgui\cimguidx9.dll')){
@@ -98,10 +102,19 @@ try{
         Fetch 'https://registry.npmjs.org/@koromix/koffi-win32-x64/-/koffi-win32-x64-3.5.1.tgz' '6d0ba6f7080429140a94c49175bb7600c14ed784892e03aa2a225476840bc105eed50c7d9db8fc94055ecdac8393af196d2488f82c972d0629d0f0f6388d3aca' (Join-Path $modules '@koromix\koffi-win32-x64') 1
     }
     [IO.Directory]::CreateDirectory($ui)|Out-Null
-    Copy-Item (Join-Path $bundle '*') $ui -Force
-    [IO.File]::WriteAllText((Join-Path $ui 'ready'),$hash)
+    # Only replace package files. Keep the other channel, local files and loaded DLLs intact.
+    $marker=Join-Path $ui 'ready'
+    [IO.File]::WriteAllText($marker,'installing')
+    foreach($item in (Get-ChildItem -LiteralPath $bundle -File)){
+        $target=Join-Path $ui $item.Name
+        if((Test-Path -LiteralPath $target -PathType Leaf) -and
+            ((Get-FileHash -LiteralPath $target).Hash -eq (Get-FileHash -LiteralPath $item.FullName).Hash)){continue}
+        Copy-Item -LiteralPath $item.FullName -Destination $target -Force
+    }
+    [IO.File]::WriteAllText($marker,$hash)
 }catch{
-    [IO.File]::WriteAllText((Join-Path $root 'modio-@CHANNEL@-install-error.txt'),$_.Exception.Message)
+    [IO.Directory]::CreateDirectory($config)|Out-Null
+    [IO.File]::WriteAllText((Join-Path $config 'install-error.txt'),$_.Exception.Message)
 }finally{
     if($held){$lock.ReleaseMutex()}
     $lock.Dispose()
@@ -114,7 +127,7 @@ try{
         local ffi=require 'ffi'
         ffi.cdef[[long __stdcall ShellExecuteA(void*,const char*,const char*,const char*,const char*,int);]]
         local root=getWorkingDirectory()
-        local err=root..'\\modio-'..channel..'-install-error.txt'
+        local err=config_dir..'\\install-error.txt'
         os.remove(err)
         local function status(text) sampAddChatMessage('[Modio] '..u8:decode(text),0xBCADFF) end
         local cmd=parallel and 'modiom' or 'modio'
@@ -135,7 +148,7 @@ try{
                 if doesFileExist(err) then break end
             end
         end
-        status('Установка прервалась. Проверьте moonloader\\modio-'..channel..'-install-error.txt и перезапустите игру.')
+        status('Установка прервалась. Проверьте moonloader\\config\\modio_manager'..(parallel and '_dev' or '')..'\\install-error.txt и перезапустите игру.')
     end
     return
 end
@@ -196,8 +209,6 @@ local OK = 0x77DD77
 local WARN = 0xFFD166
 local ERR = 0xFF6666
 
-local workdir = getWorkingDirectory()
-local config_dir = workdir .. '\\config\\modio_manager'..(parallel and '_dev' or '')
 local tmp_dir = config_dir .. '\\tmp'
 local seen_scripts_path = config_dir .. '\\seen_scripts.json'
 local manifest_cache_path = config_dir .. '\\manifest_cache.json'
@@ -281,9 +292,17 @@ function noOuterScrollFlags(flags)
     return flags + imguiWindowFlag('NoScrollbar') + imguiWindowFlag('NoScrollWithMouse')
 end
 
-function cacheBustUrl(url)
+local catalogRevision
+function cacheBustUrl(url, revision)
     url = tostring(url or '')
     if url == '' then return url end
+    -- Keep the cache key on the final URL. GitHub's redirect drops the query.
+    local prefix='https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/'
+    if url:sub(1,#prefix)==prefix then
+        local relative=url:sub(#prefix+1)
+        if revision then relative=relative:gsub('^'..channel..'/',revision..'/',1) end
+        url='https://raw.githubusercontent.com/ilhamVode/moonloader-pack/'..relative
+    end
     local sep = url:find('?', 1, true) and '&' or '?'
     local token = tostring(os.time()) .. '_' .. tostring(math.floor(os.clock() * 1000000))
     return url .. sep .. 'modio_ts=' .. token
@@ -304,9 +323,9 @@ end
 local html, request
 local transfer,sequence=nil,0
 -- Some MoonLoader builds omit STATUS_ERROR. Never leave a failed download busy forever.
-local function download(url,tmp,callback)
+local function download(url,tmp,callback,timeout)
     sequence=sequence+1
-    local attempt={deadline=os.time()+90}
+    local attempt={deadline=os.time()+(timeout or 90)}
     transfer=attempt
     local destination=tmp..'.'..tostring(os.time())..'.'..sequence..'.'..tostring(math.random(10000,99999))
     local function finish(id,status)
@@ -325,7 +344,29 @@ local function download(url,tmp,callback)
     if not ok then attempt.fail() end
 end
 
+-- Accept only the command token from a visible catalogue entry.
+local function copyCommand(cmd)
+    if type(cmd)~='string' or not cmd:match('^/[%w_%-]+$') then return 'invalid' end
+    for _,item in ipairs(manifest.scripts or {}) do
+        if not item.hidden and type(item.commands)=='table' then
+            for _,line in ipairs(item.commands) do
+                if type(line)=='string' and line:match('^%s*(%S+)')==cmd then
+                    local ok,result=pcall(setClipboardText,cmd)
+                    if not ok or result==false then return 'clipboard' end
+                    if type(getClipboardText)=='function' then
+                        local read,value=pcall(getClipboardText)
+                        if not read or value~=cmd then return 'clipboard' end
+                    end
+                    return 'ok'
+                end
+            end
+        end
+    end
+    return 'invalid'
+end
+
 local function submit(payload)
+    if payload.op=='copy' then return copyCommand(payload.command) end
     if request or checking or busy then return 'busy' end
     request = {body=payload}
 end
@@ -1881,39 +1922,73 @@ function checkRemoteManifest(silent)
     end
 
     local tmp = tmp_dir .. '\\manifest_' .. tostring(os.time()) .. '_' .. tostring(math.floor(os.clock() * 1000000)) .. '.json'
-    download(cacheBustUrl(MANIFEST_URL), tmp, function(id, status)
-        if status == dl_status.STATUSEX_ENDDOWNLOAD then
-            checking = false
-            busy_text = ''
-            local ok, err = loadManifestFromFile(tmp, true)
-            if ok then
-                if type(manifest.manager) ~= 'table' or not manifest.manager.url or manifest.manager.url == '' then
-                    last_error = 'В manifest.json отсутствует manager.url — обновление менеджера невозможно.'
-                    msg(last_error, ERR)
+    local function fetchCatalog(revision)
+        download(cacheBustUrl(MANIFEST_URL, revision), tmp, function(id, status)
+            if status == dl_status.STATUSEX_ENDDOWNLOAD then
+                checking = false
+                busy_text = ''
+                local ok, err = loadManifestFromFile(tmp, true)
+                if ok then
+                    catalogRevision=revision
+                    if type(manifest.manager) ~= 'table' or not manifest.manager.url or manifest.manager.url == '' then
+                        last_error = 'В manifest.json отсутствует manager.url — обновление менеджера невозможно.'
+                        msg(last_error, ERR)
+                    end
+                    if not copyFile(tmp, manifest_cache_path) then
+                        os.remove(tmp)
+                        last_error='Не удалось сохранить каталог. Проверьте доступ к папке конфигурации.'
+                        next_remote_check_at=os.time()+REMOTE_RETRY_AFTER_ERROR
+                        msg(last_error,ERR)
+                        return
+                    end
+                    os.remove(tmp)
+                    using_cached_manifest = false
+                    last_manifest_error = ''
+                    last_error = ''
+                    next_remote_check_at = os.time() + REMOTE_CHECK_INTERVAL
+                    refreshLocalState()
+                    last_check_text = 'Последняя проверка: ' .. os.date('%d.%m.%Y %H:%M:%S')
+                    if not silent then
+                        msg('Манифест обновлен.', OK)
+                    end
+                else
+                    os.remove(tmp)
+                    handleManifestFailure(err or 'Не удалось прочитать свежий GitHub manifest', silent)
                 end
-                copyFile(tmp, manifest_cache_path)
+            elseif status == -1 then
                 os.remove(tmp)
-                using_cached_manifest = false
-                last_manifest_error = ''
-                last_error = ''
-                next_remote_check_at = os.time() + REMOTE_CHECK_INTERVAL
-                refreshLocalState()
-                last_check_text = 'Последняя проверка: ' .. os.date('%d.%m.%Y %H:%M:%S')
-                if not silent then
-                    msg('Манифест обновлен.', OK)
-                end
-            else
-                os.remove(tmp)
-                handleManifestFailure(err or 'Не удалось прочитать свежий GitHub manifest', silent)
+                handleManifestFailure('Не удалось загрузить GitHub manifest.', silent)
             end
-        elseif status == -1 then
-            os.remove(tmp)
-            handleManifestFailure('Не удалось загрузить GitHub manifest.', silent)
+        end)
+    end
+
+    -- Resolve the branch once so all files match even when the branch CDN is stale.
+    local refFile=tmp..'.ref'
+    local refUrl='https://api.github.com/repos/ilhamVode/moonloader-pack/git/ref/heads/'..channel
+    download(cacheBustUrl(refUrl),refFile,function(_,status)
+        local revision
+        if status==dl_status.STATUSEX_ENDDOWNLOAD then
+            local f=io.open(refFile,'rb')
+            if f then
+                local raw=f:read(16384)
+                f:close()
+                local ok,ref=pcall(decodeJson,raw)
+                local obj=ok and type(ref)=='table' and ref.object
+                if type(obj)=='table' and obj.type=='commit' and type(obj.sha)=='string'
+                    and #obj.sha==40 and obj.sha:match('^%x+$') then revision=obj.sha end
+            end
         end
-    end)
+        os.remove(refFile)
+        -- MoonLoader rejects a second download inside the first callback.
+        lua_thread.create(function()
+            wait(0)
+            fetchCatalog(revision)
+        end)
+    end,8)
 end
 
 function handleManifestFailure(reason, silent)
+    catalogRevision=nil
     checking = false
     busy_text = ''
     last_manifest_error = tostring(reason or 'GitHub manifest временно недоступен.')
@@ -1983,9 +2058,17 @@ function updateManager()
     local tmp = tmp_dir .. '\\modio_manager.lua.download'
     local target = getManagerPath()
 
-    download(cacheBustUrl(manager.url), tmp, function(id, status)
+    download(cacheBustUrl(manager.url, catalogRevision), tmp, function(id, status)
         if status == dl_status.STATUSEX_ENDDOWNLOAD then
             if doesFileExist(tmp) then
+                if readScriptVersion(tmp)~=tostring(manager.version) or not loadfile(tmp) then
+                    busy=false
+                    busy_text=''
+                    os.remove(tmp)
+                    last_error='Получен неверный файл менеджера. Повторите обновление позже.'
+                    msg(last_error,ERR)
+                    return
+                end
                 local ok, err = replaceFile(tmp, target)
                 busy = false
                 busy_text = ''
@@ -2025,7 +2108,7 @@ function installOrUpdate(item, mode)
     local tmp = tmp_dir .. '\\' .. item.file .. '.download'
     local target = getScriptPath(item)
 
-    download(cacheBustUrl(item.url), tmp, function(id, status)
+    download(cacheBustUrl(item.url, catalogRevision), tmp, function(id, status)
         if status == dl_status.STATUSEX_ENDDOWNLOAD then
             if doesFileExist(tmp) then
                 local ok, err = replaceFile(tmp, target)
@@ -2243,9 +2326,9 @@ function copyFile(source, target)
 
     local output = io.open(target, 'wb')
     if not output then return false end
-    output:write(data)
-    output:close()
-    return true
+    local written=output:write(data)
+    local closed=output:close()
+    return written and closed
 end
 
 function loadSeenScripts()

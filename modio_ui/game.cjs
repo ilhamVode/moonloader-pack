@@ -16,7 +16,8 @@ app.setPath("userData", profile);
 app.disableHardwareAcceleration();
 app.commandLine.appendSwitch("force-device-scale-factor", "1");
 process.env.MODIO_SCRIPT = scriptFile || "modio_manager.lua";
-process.env.MOONLOADER_DIR = path.dirname(__dirname);
+// Installed at moonloader/config/<manager>/ui. The catalogue scans moonloader.
+process.env.MOONLOADER_DIR = path.resolve(__dirname, "../../..");
 let win,
   ready = false,
   busy = false,
@@ -61,7 +62,8 @@ if (
 const mapping = create(-1, null, 4, 0, capacity, "Local\\ModioFrame" + key);
 const pixels = mapping && map(mapping, 2, 0, 0, capacity);
 if (!pixels) throw Error("Cannot allocate shared frame");
-let first = true;
+let first = true,
+  fadeNext = false;
 const corners = [];
 for (let i = 0; i < 16; i++)
   for (let j = 0; j < 16; j++) {
@@ -75,7 +77,16 @@ function sendFrame(image, dirty) {
   const size = image.getSize();
   if (size.width !== W || size.height !== H) return;
   let { x, y, width: w, height: h } = dirty;
-  if (first || w <= 0 || h <= 0 || x < 0 || y < 0 || x + w > W || y + h > H) {
+  if (
+    first ||
+    fadeNext ||
+    w <= 0 ||
+    h <= 0 ||
+    x < 0 ||
+    y < 0 ||
+    x + w > W ||
+    y + h > H
+  ) {
     x = y = 0;
     w = W;
     h = H;
@@ -106,7 +117,10 @@ function sendFrame(image, dirty) {
   copy(pixels, raw, raw.length);
   first = false;
   busy = true;
-  conn.write([x, y, w, h].map((n) => String(n).padStart(4, "0")).join(""));
+  const header = [x, y, w, h].map((n) => String(n).padStart(4, "0")).join("");
+  // The first digit of x is always zero for a full surface.
+  conn.write(fadeNext ? "~" + header.slice(1) : header);
+  fadeNext = false;
 }
 let response;
 function action(body) {
@@ -188,6 +202,18 @@ app
       ) {
         try {
           const body = await req.json();
+          if (body.op === "overlay") {
+            if (body.command === "fade") {
+              pending = null;
+              fadeNext = true;
+              return new Response("ok");
+            }
+            // One-way state frame, independent of pending install/refresh requests.
+            conn.write(
+              body.command === "show" ? "@overlay:visible" : "@overlay:hidden ",
+            );
+            return new Response("ok");
+          }
           if (body.op === "copy") {
             const cmd = body.command;
             if (
@@ -198,9 +224,21 @@ app
               )
             )
               return new Response("invalid");
+            // The game owns the foreground window. Prefer its clipboard API.
+            const result = await action({ op: "copy", command: cmd });
+            if (result === "ok" || result === "invalid")
+              return new Response(result);
             const { clipboard } = require("electron");
-            clipboard.writeText(cmd);
-            return new Response(clipboard.readText() === cmd ? "ok" : "error");
+            for (const delay of [30, 80, 160]) {
+              await new Promise((resolve) => setTimeout(resolve, delay));
+              try {
+                clipboard.writeText(cmd);
+                if (clipboard.readText() === cmd) return new Response("ok");
+              } catch {
+                // Another application may briefly hold the Windows clipboard.
+              }
+            }
+            return new Response("clipboard");
           }
           if (body.op === "favorites") {
             saveFavorites(body.ids);

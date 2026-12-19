@@ -1,13 +1,17 @@
 const $ = (q) => document.querySelector(q),
   dialog = $("dialog"),
   search = $("[type=search]");
+const dangerIcon =
+  '<svg class="danger-icon" aria-hidden="true" viewBox="0 0 24 24"><path fill="url(#danger-red)" stroke="none" d="M9.85 3.65a2.5 2.5 0 0 1 4.3 0l9 15.1A2.5 2.5 0 0 1 21 22H3a2.5 2.5 0 0 1-2.15-3.25Z"/><path stroke="#380f20" stroke-width="2.4" d="M12 9v4.5m0 4v.1"/></svg>';
 const icon = (name) =>
-  '<svg aria-hidden="true" class="' +
-  (name === "search" || name === "settings" ? "icon-" : "") +
-  name +
-  '"><use href="icons.svg#' +
-  name +
-  '"/></svg>';
+  name === "alert-triangle"
+    ? dangerIcon
+    : '<svg aria-hidden="true" class="' +
+      (name === "search" || name === "settings" ? "icon-" : "") +
+      name +
+      '"><use href="icons.svg#' +
+      name +
+      '"/></svg>';
 document
   .querySelectorAll("i")
   .forEach((i) => (i.outerHTML = icon(i.dataset.icon)));
@@ -86,10 +90,12 @@ function tween(node, frames, duration = 220, delay = 0) {
   return effect;
 }
 function enter(node, delay = 0) {
+  // Start inside the list's top padding so the last row never extends its scroll range.
+  const offset = node.parentElement?.id === "list" ? -4 : 5;
   tween(
     node,
     [
-      { opacity: 0, transform: "translateY(5px)" },
+      { opacity: 0, transform: "translateY(" + offset + "px)" },
       { opacity: 1, transform: "translateY(0)" },
     ],
     240,
@@ -299,15 +305,13 @@ function openJournal(type) {
     '<div class="journal-caption">' +
       icon("clock") +
       (per ? "История версий" : "Modio Manager · " + esc(ver(data.manager))) +
-      '</div><div id="feed"></div>',
-  );
-  swap(
-    $("#feed"),
-    timeline(
-      per ? selected.changelog : data.releases,
-      false,
-      per ? (selected.installed ? selected.local : null) : data.manager,
-    ),
+      '</div><div id="feed"><div class="pane">' +
+      timeline(
+        per ? selected.changelog : data.releases,
+        false,
+        per ? (selected.installed ? selected.local : null) : data.manager,
+      ) +
+      "</div></div>",
   );
 }
 function newsPage() {
@@ -361,7 +365,8 @@ function riskCard(s) {
     esc(s.name) +
     "</strong><code>" +
     esc(s.file) +
-    "</code><p>" +
+    '</code><p class="warn">' +
+    dangerIcon +
     esc(s.warning || "Использование может привести к блокировке аккаунта.") +
     "</p></div></div>"
   );
@@ -401,6 +406,7 @@ function confirmAction(op, chosen, label) {
       (list ? '<ul class="files">' + list + "</ul>" : "") +
       (!deleting && chosen[0]?.forbidden
         ? '<p class="warn">' +
+          dangerIcon +
           esc(chosen[0].warning || "Скрипт запрещён.") +
           "</p>"
         : "") +
@@ -441,21 +447,106 @@ const errors = {
   preview: "Управление файлами доступно только в игре.",
   error: "Операция не завершена. Проверьте сообщение MoonLoader.",
 };
+function updateSummary() {
+  if (data.available && data.manager !== data.available)
+    return "Доступен Modio Manager " + ver(data.available);
+  const count = items.filter(outdated).length;
+  return count
+    ? "Доступно обновлений скриптов — " + count
+    : "Новых обновлений нет";
+}
+// Move the existing icon from its current screen position, even on a fast reply.
+// Rotation lives on the child SVG so it cannot override the horizontal motion.
+function syncButton(progress = "") {
+  const button = $("[data-do=sync]");
+  const mark = button.querySelector(".sync-mark");
+  const label = button.querySelector(".sync-label");
+  const available = !!(data?.available && data.manager !== data.available);
+  const text =
+    progress ||
+    (available ? "Обновить до " + ver(data.available) : "Проверить обновления");
+  if (label.textContent === text) return;
+  const start = mark.getBoundingClientRect().left;
+  const arrow = mark.querySelector(".refresh");
+  if (motionOK && (progress || button.classList.contains("checking"))) {
+    // Preserve the current rotation when the response interrupts the spin.
+    const matrix = new DOMMatrixReadOnly(
+      getComputedStyle(arrow).transform === "none"
+        ? undefined
+        : getComputedStyle(arrow).transform,
+    );
+    const angle = (Math.atan2(matrix.b, matrix.a) * 180) / Math.PI;
+    arrow
+      .getAnimations()
+      .filter((a) => a.id === "sync-spin")
+      .forEach((a) => a.cancel());
+    const end = progress ? angle + 360 : angle > 0 ? 360 : 0;
+    arrow.animate(
+      [
+        { transform: "rotate(" + angle + "deg)" },
+        { transform: "rotate(" + end + "deg)" },
+      ],
+      progress
+        ? { id: "sync-spin", duration: 950, iterations: Infinity }
+        : {
+            id: "sync-spin",
+            duration: Math.max(180, (end - angle) * 1.5),
+            easing: "ease-out",
+          },
+    );
+  }
+  mark.getAnimations().forEach((a) => a.cancel());
+  button.classList.toggle("update-ready", available && !progress);
+  button.classList.toggle("checking", !!progress);
+  button.setAttribute("aria-busy", String(!!progress));
+  button.setAttribute(
+    "aria-label",
+    !progress && available
+      ? "Обновить менеджер до " + ver(data.available)
+      : text,
+  );
+  label.textContent = text;
+  const offset = start - mark.getBoundingClientRect().left;
+  if (motionOK && Math.abs(offset) > 0.5) {
+    tween(
+      mark,
+      [
+        { transform: "translateX(" + offset + "px)" },
+        { transform: "translateX(0)" },
+      ],
+      300,
+    );
+    label.getAnimations().forEach((a) => a.cancel());
+    tween(
+      label,
+      [
+        { opacity: 0, transform: "translateX(" + offset * 0.32 + "px)" },
+        { opacity: 1, transform: "translateX(0)" },
+      ],
+      220,
+      55,
+    );
+  }
+}
 async function perform(op, chosen = []) {
   if (working) return;
-  if (dialog.open) dialog.close();
+  if (dialog.open) await closeDialog();
   if (!inGame && op === "refresh") return sync(true);
   working = true;
   document.body.classList.add("working");
   const button = $("[data-do=sync]");
   button.disabled = true;
+  let synced = false;
+  if (op === "refresh" || op === "manager")
+    syncButton(op === "manager" ? "Обновляю…" : "Проверяю…");
   try {
     const result = await request(op, chosen);
-    await sync();
+    synced = await sync();
+    if (!synced) return;
     notify(
       result === "ok"
         ? {
-            refresh: "Каталог обновлён",
+            refresh: updateSummary(),
             delete: "Скрипт удалён",
             purge: "Запрещённые скрипты удалены",
             install: "Скрипт установлен",
@@ -466,6 +557,7 @@ async function perform(op, chosen = []) {
   } catch {
     notify(errors.error);
   } finally {
+    if (!synced) syncButton();
     working = false;
     button.disabled = false;
     document.body.classList.remove("working");
@@ -557,7 +649,81 @@ function notify(t, command) {
     command ? 1750 : 3000,
   );
 }
-function modal(title, body) {
+// Keep the entire surface mounted while the frame, content and backdrop fade.
+const drawer = $("article");
+const compact = matchMedia("(max-width: 1050px)");
+let closing = null;
+// Arm the texture swap before Chromium paints the next scene.
+function armFade() {
+  return request("overlay", [], "fade").catch(() => {});
+}
+let overlayVisible = false;
+function reportOverlay() {
+  const visible = dialog.open || drawer.classList.contains("open");
+  if (!inGame || visible === overlayVisible) return;
+  overlayVisible = visible;
+  request("overlay", [], visible ? "show" : "hide").catch(() => {});
+}
+async function setDrawer(open) {
+  if (!open && drawer.classList.contains("open") && inGame && motionOK)
+    await armFade();
+  drawer.classList.toggle("open", open && compact.matches);
+  reportOverlay();
+}
+compact.addEventListener("change", () => setDrawer(false));
+$(".drawer-shade").onpointerdown = (event) => {
+  if (event.button === 0) {
+    event.preventDefault();
+    setDrawer(false);
+  }
+};
+function closeDialog(replace = false) {
+  if (closing) return closing;
+  if (!dialog.open) return Promise.resolve();
+  if (inGame && motionOK) {
+    closing = armFade().then(() => {
+      if (!replace) dialog.close();
+      closing = null;
+      reportOverlay();
+    });
+    return closing;
+  }
+  dialog.classList.add(replace ? "switching" : "closing");
+  const effects = dialog.getAnimations().map((a) => a.finished);
+  closing = Promise.allSettled(effects).then(() => {
+    if (!replace) dialog.close();
+    dialog.classList.remove("closing", "switching");
+    closing = null;
+    reportOverlay();
+  });
+  return closing;
+}
+dialog.oncancel = (event) => {
+  event.preventDefault();
+  closeDialog();
+};
+function outside(event) {
+  if (event.target !== dialog) return false;
+  const r = dialog.getBoundingClientRect();
+  return (
+    event.clientX < r.left ||
+    event.clientX >= r.right ||
+    event.clientY < r.top ||
+    event.clientY >= r.bottom
+  );
+}
+dialog.onpointerdown = (event) => {
+  if (
+    event.button !== 0 ||
+    (!outside(event) && !event.target.closest('[data-do="close"]'))
+  )
+    return;
+  event.preventDefault();
+  closeDialog();
+};
+async function modal(title, body) {
+  if (closing) return;
+  if (dialog.open) await closeDialog(true);
   dialog.innerHTML =
     '<div class="heading"><h2>' +
     title +
@@ -565,8 +731,10 @@ function modal(title, body) {
     btn("close", "x", "Закрыть") +
     "</div>" +
     body;
-  dialog.showModal();
-  enter(dialog);
+  dialog.scrollTop = 0;
+  if (!dialog.open) dialog.showModal();
+  else dialog.querySelector("button")?.focus({ preventScroll: true });
+  reportOverlay();
 }
 async function sync(manual = false) {
   const b = $("[data-do=sync]");
@@ -575,6 +743,7 @@ async function sync(manual = false) {
     const r = await fetch("catalog");
     if (!r.ok) throw Error();
     data = await r.json();
+    setText($(".build b"), ver(data.manager));
     if (inGame) prefs.fav = data.favorites || [];
     items = data.scripts
       .map((s, i) => ({
@@ -596,30 +765,14 @@ async function sync(manual = false) {
         hour: "2-digit",
         minute: "2-digit",
       });
-    $(".connection").innerHTML =
-      "<div>" +
-      icon("device-gamepad-2") +
-      "Arizona RP</div><div>" +
-      icon("cube") +
-      "MoonLoader " +
-      (data.live ? icon("circle-check") : "—") +
-      '</div><button class="manager-link" data-do="manager" title="История менеджера">Modio Manager ' +
-      esc(ver(data.manager)) +
-      icon("chevron-right") +
-      "</button>";
-    if (data.available && data.manager !== data.available)
-      $(".connection").innerHTML +=
-        '<button data-do="upgrade" class="primary">' +
-        icon("refresh") +
-        "Обновить " +
-        esc(ver(data.available)) +
-        "</button>";
+    syncButton();
     render();
     if (manual) notify("Локальные версии сверены с каталогом.");
     if (inGame) {
       await document.fonts.ready;
       document.title = "Modio Manager";
     }
+    return true;
   } catch (err) {
     console.error(err);
     notify("Не удалось прочитать каталог. Повторите проверку.");
@@ -632,7 +785,9 @@ function status(s) {
   if (s.installed && !outdated(s))
     return '<span class="ok">' + icon("circle-check") + "Установлен</span>";
   return (
-    '<button class="primary" data-do="try">' +
+    '<button class="primary' +
+    (outdated(s) ? " update-ready" : "") +
+    '" data-do="try">' +
     (outdated(s)
       ? icon("refresh") + "Обновить"
       : icon("download") + "Установить") +
@@ -648,7 +803,11 @@ function render() {
   document.querySelectorAll("nav [data-tab]").forEach((button, i) => {
     button.classList.toggle("active", tab === i);
     button.setAttribute("aria-pressed", String(tab === i));
-    if (i) setText(button.querySelector("b"), base.filter(groups[i]).length);
+    if (i) {
+      const count = base.filter(groups[i]).length;
+      setText(button.querySelector("b"), count);
+      button.classList.toggle("has-updates", i === 2 && count > 0);
+    }
   });
   const news = tab === 4;
   document.body.classList.toggle("reading", news);
@@ -777,7 +936,7 @@ function detail() {
   const s = selected,
     a = $("article");
   if (!s) {
-    a.classList.remove("open");
+    setDrawer(false);
     swap(
       a,
       '<div class="empty">' +
@@ -800,6 +959,7 @@ function detail() {
     "</span></div><section>" +
     (s.forbidden
       ? '<p class="warn">' +
+        dangerIcon +
         esc(s.warning || "Скрипт помечен как запрещённый.") +
         "</p>"
       : "") +
@@ -850,7 +1010,9 @@ function detail() {
     '<div class="actions">' +
     (s.status === "broken"
       ? status(s)
-      : '<button data-do="try" class="primary">' +
+      : '<button data-do="try" class="primary' +
+        (outdated(s) ? " update-ready" : "") +
+        '">' +
         (s.installed
           ? icon("refresh") + (outdated(s) ? "Обновить" : "Переустановить")
           : icon("download") + "Установить") +
@@ -880,6 +1042,7 @@ function settings() {
   );
 }
 document.onclick = async (e) => {
+  if (closing) return;
   const b = e.target.closest("button");
   if (b?.hasAttribute("data-choice")) return;
   if (!b) return;
@@ -900,15 +1063,15 @@ document.onclick = async (e) => {
   if (d.page) page = +d.page;
   switch (d.do) {
     case "sync":
+      if (data?.available && data.manager !== data.available)
+        return confirmAction("manager", [], "Обновить");
       return perform("refresh");
     case "settings":
       return settings();
     case "close":
-      return dialog.close();
+      return closeDialog();
     case "back":
-      return $("article").classList.remove("open");
-    case "upgrade":
-      return confirmAction("manager", [], "Обновить");
+      return setDrawer(false);
     case "reset":
       tab = 0;
       $("#author").checked = false;
@@ -921,7 +1084,7 @@ document.onclick = async (e) => {
       page++;
       break;
     case "select":
-      $("article").classList.add("open");
+      setDrawer(true);
       if (inGame && s.fresh)
         request("seen", [s])
           .then((result) => {
@@ -958,16 +1121,19 @@ document.onclick = async (e) => {
         if (inGame) {
           if ((await request("copy", [], command)) !== "ok") throw Error();
         } else await navigator.clipboard.writeText(command);
+      } catch {
+        notify("Буфер обмена недоступен. Команда — " + command);
+        return;
+      }
+      notify("Команда скопирована", command);
+      if (b.isConnected) {
         b.classList.add("copied");
         b.querySelector("svg").outerHTML = icon("check");
         clearTimeout(b.resetTimer);
         b.resetTimer = setTimeout(() => {
           b.classList.remove("copied");
-          b.querySelector("svg").outerHTML = icon("copy");
+          if (b.isConnected) b.querySelector("svg").outerHTML = icon("copy");
         }, 1900);
-        notify("Команда скопирована", command);
-      } catch {
-        notify("Не удалось скопировать команду. Повторите попытку.");
       }
       return;
     }
@@ -1000,12 +1166,17 @@ search.oninput = () => {
   render();
 };
 document.onkeydown = (e) => {
+  if (e.key === "Escape") {
+    e.preventDefault();
+    if (dialog.open) closeDialog();
+    else setDrawer(false);
+    return;
+  }
   if (dialog.open) return;
-  if (e.key === "Escape") $("article").classList.remove("open");
   if (tab === 4) return;
   if ((e.ctrlKey || e.metaKey) && e.code === "KeyF") {
     e.preventDefault();
-    $("article").classList.remove("open");
+    setDrawer(false);
     search.focus();
     search.select();
   }
@@ -1034,9 +1205,10 @@ if (location.hostname === "modio.local") {
         ).join(""),
       );
       dialog.querySelectorAll("[data-choice]").forEach((button) => {
-        button.onclick = () => {
+        button.onclick = async () => {
+          if (closing) return;
+          await closeDialog();
           select.selectedIndex = Number(button.dataset.choice);
-          dialog.close();
           select.dispatchEvent(new Event("change", { bubbles: true }));
         };
       });

@@ -6,9 +6,20 @@
   />
   <title>Modio</title
   ><link rel="stylesheet" href="style.css" /><link rel="icon" href="data:," />
+  <svg class="paint-defs" aria-hidden="true" width="0" height="0">
+    <defs>
+      <linearGradient id="danger-red" x1="0" y1="0" x2=".35" y2="1">
+        <stop stop-color="#ff9083" />
+        <stop offset="1" stop-color="#ef294e" />
+      </linearGradient>
+    </defs>
+  </svg>
   <header>
     <div class="logo" aria-hidden="true">
-      <svg viewBox="0 0 40 40"><path d="M5 31 13 9 20 29 29 9 35 31" /></svg>
+      <svg viewBox="0 0 40 40">
+        <path fill="#f5f3ff" d="M3 34V6h6l11 13 11-13h6L20 28 9 15v19Z" />
+        <path fill="#a88aff" d="M31 18l6-8v24h-6Z" />
+      </svg>
     </div>
     <div>
       <strong>Modio Manager</strong><small>Менеджер Lua-скриптов</small>
@@ -16,7 +27,8 @@
     <div class="space"></div>
     <div class="sync"></div>
     <button class="primary" data-do="sync">
-      <i data-icon="refresh"></i>Проверить обновления
+      <span class="sync-mark"><i data-icon="refresh"></i><i data-icon="download"></i></span>
+      <span class="sync-label">Проверить обновления</span>
     </button>
     <div class="window-close"><i data-icon="x"></i></div>
   </header>
@@ -33,9 +45,8 @@
       </button>
     </section>
     <div class="space"></div>
-    <div class="connection"></div>
-    <button data-do="settings" class="settings">
-      <i data-icon="settings"></i>Настройки
+    <button class="build" data-do="manager" title="История версий менеджера">
+      <span>Modio Manager</span><b></b><i data-icon="chevron-right"></i>
     </button>
   </aside>
   <main>
@@ -69,6 +80,7 @@
     <div id="list"></div>
     <footer></footer>
   </main>
+  <div class="drawer-shade" aria-hidden="true"></div>
   <article></article>
   <section id="newsPage" hidden></section>
   <dialog></dialog>

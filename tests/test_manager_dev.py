@@ -31,6 +31,8 @@ with tempfile.TemporaryDirectory() as folder:
         os.remove=function(p)return remove(native(p))end
     end
     function noop() end
+    wait=noop
+    lua_thread={create=function(fn) deferred=fn end}
     script_name=noop;script_author=noop;script_version=noop;script_properties=noop
     function thisScript() return {filename=currentFile} end
     package.loaded['lib.moonloader']={}
@@ -52,15 +54,33 @@ with tempfile.TemporaryDirectory() as folder:
     """)
     lua.globals().currentFile = 'modio_manager.lua'
     lua.execute(code + r"""
+    assert(uiDir==folder..'\\config\\modio_manager\\ui')
     assert(not parallel and loadManifestFromFile(manifestPath,true))
     assert(manifest.manager.url:find('/main/',1,true))
     assert(config_dir:match('modio_manager$'))
     """)
     lua.globals().currentFile = 'modio_mirror.lua'
     lua.execute(code + r"""
+    assert(uiDir==folder..'\\config\\modio_manager_dev\\ui')
     assert(parallel and config_dir:match('modio_manager_dev$'))
     assert(loadManifestFromFile(manifestPath,true))
     assert(manifest.manager.url:find('/dev/',1,true))
+    local copied
+    function setClipboardText(value) copied=value end
+    function getClipboardText() return copied end
+    assert(submit({op='copy',command='/autoroulette'})=='ok')
+    assert(copied=='/autoroulette')
+    assert(submit({op='copy',command='/unknown'})=='invalid')
+    assert(submit({op='copy',command='/autoroulette extra'})=='invalid')
+    function getClipboardText() return '' end
+    assert(submit({op='copy',command='/ctrllkm'})=='clipboard')
+    function setClipboardText() error('busy') end
+    assert(submit({op='copy',command='/ctrllkm'})=='clipboard')
+    local root='https://raw.githubusercontent.com/ilhamVode/moonloader-pack/dev/'
+    for _,url in ipairs({MANIFEST_URL,manifest.manager.url,manifest.scripts[1].url}) do
+        local direct=cacheBustUrl(url)
+        assert(direct:find(root,1,true)==1 and direct:find('?modio_ts=',1,true))
+    end
     assert(manifest.scripts[1].url:find('/dev/scripts/',1,true))
     html={reply=function(s)result=s end}
     local function call(op,targets)
@@ -94,5 +114,23 @@ with tempfile.TemporaryDirectory() as folder:
     for _,s in ipairs(forbidden)do assert(doesFileExist(getScriptPath(s))) end
     assert(call('purge',forbidden)=='ok')
     for _,s in ipairs(forbidden)do assert(not doesFileExist(getScriptPath(s))) end
+    """)
+    def fetch_revision(url, dst, callback):
+        if 'api.github.com' in url:
+            Path(dst).write_text(json.dumps(dict(object=dict(type='commit',sha='a'*40))))
+        else:
+            assert ('/'+'a'*40+'/manifest.json?') in url
+            Path(dst).write_bytes((root/'manifest.json').read_bytes())
+        callback(0,58)
+    lua.globals().downloadUrlToFile=fetch_revision
+    lua.execute(code + r"""
+    html={reply=function(s)result=s end}
+    assert(not submit({op='refresh'}))
+    processRequest()
+    assert(checking and deferred)
+    deferred()
+    processRequest()
+    assert(result=='ok' and catalogRevision==string.rep('a',40))
+    assert(cacheBustUrl(manifest.manager.url,catalogRevision):find('/'..catalogRevision..'/modio_manager.lua?',1,true))
     """)
 print('Manager tests passed')
