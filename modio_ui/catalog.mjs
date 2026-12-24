@@ -2,6 +2,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+// Fixed subcommands belong to the command. Optional placeholders stay in the hint.
+function parseCommand(line) {
+  const head = line.split(/\s+[-—–]\s+/, 1)[0];
+  const command = head.split(/\s+(?=\[|<)/, 1)[0];
+  const note = line.slice(head.length).trim().replace(/^[-—–]\s+/, "");
+  return { command, hint: head.slice(command.length), note };
+}
+
 const root = fileURLToPath(new URL(".", import.meta.url));
 const ml = process.env.MOONLOADER_DIR || path.dirname(root);
 const managerFile =
@@ -125,6 +133,7 @@ function catalog() {
           category,
           author,
           commands,
+          commandParts: commands?.map(parseCommand),
           changelog,
           warning,
           features,

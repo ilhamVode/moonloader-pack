@@ -70,6 +70,12 @@ with tempfile.TemporaryDirectory() as folder:
     function getClipboardText() return copied end
     assert(submit({op='copy',command='/autoroulette'})=='ok')
     assert(copied=='/autoroulette')
+    for _,cmd in ipairs({'/memguard','/memguard clean','/memguard off','/memguard on','/memguard mark','/ghr','/gho'}) do
+        assert(submit({op='copy',command=cmd})=='ok' and copied==cmd,cmd)
+    end
+    for _,cmd in ipairs({'/memguard extra','/memguard off now','/ghr [ID]'}) do
+        assert(submit({op='copy',command=cmd})=='invalid')
+    end
     assert(submit({op='copy',command='/unknown'})=='invalid')
     assert(submit({op='copy',command='/autoroulette extra'})=='invalid')
     function getClipboardText() return '' end

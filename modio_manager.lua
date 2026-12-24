@@ -1,4 +1,4 @@
-local MANAGER_VERSION = '1.10.10'
+local MANAGER_VERSION = '1.10.11'
 local parallel = thisScript().filename:lower() == 'modio_mirror.lua'
 local LAYOUT_FIX_BUILD = 'fixed-scroll-layout-2026-06-16-v4'
 
@@ -23,7 +23,7 @@ function u8:decode(text)
     end))
 end
 -- BEGIN INSTALL
-local uiHash='8b5f8a4c9a6023fb653e989eaae9d40096abbffa2b5cd81e94b856ae0a85efc3'
+local uiHash='f81bd897b4145d71b1e0724a863252c77137bcff755cbd831aee80c56a02e64f'
 local runtime=(os.getenv('LOCALAPPDATA') or '')..'\\ModioMirror\\runtime\\node_modules\\'
 local function ready()
     local marker=io.open(uiDir..'\\ready','r')
@@ -74,8 +74,8 @@ try{
     [IO.Directory]::CreateDirectory($work)|Out-Null
     $bundle=Join-Path $work 'ui'
     $base='https://raw.githubusercontent.com/ilhamVode/moonloader-pack/'
-    $zip='/dist/modio-ui-1.10.10.zip'
-    $hash='8b5f8a4c9a6023fb653e989eaae9d40096abbffa2b5cd81e94b856ae0a85efc3'
+    $zip='/dist/modio-ui-1.10.11.zip'
+    $hash='f81bd897b4145d71b1e0724a863252c77137bcff755cbd831aee80c56a02e64f'
     try{Fetch ($base+'@CHANNEL@'+$zip) $hash $bundle}
     catch{Fetch ($base+'dev'+$zip) $hash $bundle}
     if(!(Test-Path 'lib\mimgui\init.lua') -or !(Test-Path 'lib\mimgui\cimguidx9.dll')){
@@ -344,13 +344,17 @@ local function download(url,tmp,callback,timeout)
     if not ok then attempt.fail() end
 end
 
--- Accept only the command token from a visible catalogue entry.
+-- Match the catalogue's fixed arguments, excluding optional input and descriptions.
+local function commandText(line)
+    local head = line:gsub('%s+%-%s+.*$', ''):gsub('%s+—%s+.*$', ''):gsub('%s+–%s+.*$', '')
+    return (head:gsub('%s+[%[<].*$', ''))
+end
 local function copyCommand(cmd)
-    if type(cmd)~='string' or not cmd:match('^/[%w_%-]+$') then return 'invalid' end
+    if type(cmd)~='string' or not cmd:match('^/[%w_%-][%w_%- ]*$') then return 'invalid' end
     for _,item in ipairs(manifest.scripts or {}) do
         if not item.hidden and type(item.commands)=='table' then
             for _,line in ipairs(item.commands) do
-                if type(line)=='string' and line:match('^%s*(%S+)')==cmd then
+                if type(line)=='string' and commandText(line)==cmd then
                     local ok,result=pcall(setClipboardText,cmd)
                     if not ok or result==false then return 'clipboard' end
                     if type(getClipboardText)=='function' then
