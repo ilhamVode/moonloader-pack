@@ -1,6 +1,6 @@
 script_name('Arizona Auto Taxes')
 script_author('ModioZodio')
-script_version('1.1')
+script_version('1.2')
 script_properties('work-in-pause')
 require 'lib.moonloader'
 local sampev = require 'lib.samp.events'
@@ -1536,7 +1536,7 @@ function taxUI.paint()
     end
     line(20,509,196,509,edge)
     txt(20,517,'ModioZodio',16,white)
-    txt(20,537,'v1.1',16,sub)
+    txt(20,537,'v1.2',16,sub)
     box(132,519,64,34,9,'262942',1,'434966')
     -- Align the visible ink of /tax, including the slash, rather than the font's line box.
     local font=U.font[20]

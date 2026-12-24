@@ -1264,7 +1264,7 @@
       "category": "Автоматизация",
       "name": "Arizona Auto Taxes",
       "file": "ArizonaAutoTaxes.lua",
-      "version": "1.1",
+      "version": "1.2",
       "updated_at": "2026-12-24",
       "hidden": false,
       "author": "ModioZodio",
@@ -1281,6 +1281,13 @@
       "notes": "По умолчанию автооплата выключена. После включения налоги списываются без подтверждения, даже во время игры.",
       "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/scripts/ArizonaAutoTaxes.lua",
       "changelog": [
+        {
+          "version": "1.2",
+          "date": "2026-12-24",
+          "changes": [
+            "Удалены служебные команды /ceflearn и /cefclearbank. Для открытия меню осталась /tax."
+          ]
+        },
         {
           "version": "1.1",
           "date": "2026-12-24",
