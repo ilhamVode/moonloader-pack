@@ -893,35 +893,27 @@ function render() {
           ][tab]) +
       '</h2><button data-do="reset">К каталогу</button></div>';
   reconcile($("#list"), listHTML);
-  const footHTML =
-    "<span>Показано " +
-    (rows.length ? start + 1 + "–" + (start + visible.length) : 0) +
-    " из " +
-    rows.length +
-    "</span><div>" +
-    btn("prev", "chevron-left", "Назад") +
-    Array.from(
-      { length: pages },
-      (_, i) =>
-        '<button data-page="' +
-        (i + 1) +
-        '" class="' +
-        (i + 1 === page ? "primary" : "") +
-        '">' +
-        (i + 1) +
-        "</button>",
-    ).join("") +
-    btn("next", "chevron-right", "Вперёд") +
-    "</div><span>Страница " +
-    page +
-    " из " +
-    Math.max(pages, 1) +
-    "</span>";
   const footer = $("footer");
-  if (footer.lastHTML !== footHTML) {
-    footer.innerHTML = footHTML;
-    footer.lastHTML = footHTML;
-    tween(footer, [{ opacity: 0.55 }, { opacity: 1 }], 190);
+  if (footer.childElementCount === 0) {
+    footer.innerHTML = "<span></span><div></div><span></span>";
+  }
+  const controls = footer.querySelector("div");
+  if (controls.childElementCount !== pages + 2) {
+    controls.innerHTML =
+      btn("prev", "chevron-left", "Назад") +
+      Array.from(
+        { length: pages },
+        (_, i) => `<button data-page="${i + 1}">${i + 1}</button>`,
+      ).join("") +
+      btn("next", "chevron-right", "Вперёд");
+  }
+  const range = rows.length ? start + 1 + "–" + (start + visible.length) : 0;
+  setText(footer.firstElementChild, `Показано ${range} из ${rows.length}`);
+  setText(footer.lastElementChild, `Страница ${page} из ${Math.max(pages, 1)}`);
+  for (const button of controls.querySelectorAll("[data-page]")) {
+    const active = Number(button.dataset.page) === page;
+    button.classList.toggle("primary", active);
+    button.setAttribute("aria-current", active ? "page" : "false");
   }
   $("[data-do=prev]").disabled = page === 1;
   $("[data-do=next]").disabled = page >= pages;

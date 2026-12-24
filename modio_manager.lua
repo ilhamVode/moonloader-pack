@@ -23,7 +23,7 @@ function u8:decode(text)
     end))
 end
 -- BEGIN INSTALL
-local uiHash='b5cdc222327f74d29b1fa3b189c3fbf3f1f3a5754252f191031be524d2fa19b8'
+local uiHash='f81bd897b4145d71b1e0724a863252c77137bcff755cbd831aee80c56a02e64f'
 local runtime=(os.getenv('LOCALAPPDATA') or '')..'\\ModioMirror\\runtime\\node_modules\\'
 local function ready()
     local marker=io.open(uiDir..'\\ready','r')
@@ -75,7 +75,7 @@ try{
     $bundle=Join-Path $work 'ui'
     $base='https://raw.githubusercontent.com/ilhamVode/moonloader-pack/'
     $zip='/dist/modio-ui-1.10.11.zip'
-    $hash='b5cdc222327f74d29b1fa3b189c3fbf3f1f3a5754252f191031be524d2fa19b8'
+    $hash='f81bd897b4145d71b1e0724a863252c77137bcff755cbd831aee80c56a02e64f'
     try{Fetch ($base+'@CHANNEL@'+$zip) $hash $bundle}
     catch{Fetch ($base+'dev'+$zip) $hash $bundle}
     if(!(Test-Path 'lib\mimgui\init.lua') -or !(Test-Path 'lib\mimgui\cimguidx9.dll')){
