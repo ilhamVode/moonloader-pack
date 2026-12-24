@@ -1,4 +1,4 @@
-local MANAGER_VERSION = '1.10.8'
+local MANAGER_VERSION = '1.10.9'
 local parallel = thisScript().filename:lower() == 'modio_mirror.lua'
 local LAYOUT_FIX_BUILD = 'fixed-scroll-layout-2026-06-16-v4'
 
@@ -23,7 +23,7 @@ function u8:decode(text)
     end))
 end
 -- BEGIN INSTALL
-local uiHash='5eb33878c2f65538e55a67d7343d739b0508f2c73db67b9091f10cb978ff044b'
+local uiHash='7edfef9cc59fbd6a05b485cc6c905a1438fb3bb333cba4f39a296d391887c015'
 local runtime=(os.getenv('LOCALAPPDATA') or '')..'\\ModioMirror\\runtime\\node_modules\\'
 local function ready()
     local marker=io.open(uiDir..'\\ready','r')
@@ -74,8 +74,8 @@ try{
     [IO.Directory]::CreateDirectory($work)|Out-Null
     $bundle=Join-Path $work 'ui'
     $base='https://raw.githubusercontent.com/ilhamVode/moonloader-pack/'
-    $zip='/dist/modio-ui-1.10.8.zip'
-    $hash='5eb33878c2f65538e55a67d7343d739b0508f2c73db67b9091f10cb978ff044b'
+    $zip='/dist/modio-ui-1.10.9.zip'
+    $hash='7edfef9cc59fbd6a05b485cc6c905a1438fb3bb333cba4f39a296d391887c015'
     try{Fetch ($base+'@CHANNEL@'+$zip) $hash $bundle}
     catch{Fetch ($base+'dev'+$zip) $hash $bundle}
     if(!(Test-Path 'lib\mimgui\init.lua') -or !(Test-Path 'lib\mimgui\cimguidx9.dll')){

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.10.8-2ea44f?style=for-the-badge" alt="Version">
+  <img src="https://img.shields.io/badge/version-1.10.9-2ea44f?style=for-the-badge" alt="Version">
   <img src="https://img.shields.io/badge/MoonLoader-0.26+-blue?style=for-the-badge" alt="MoonLoader">
   <img src="https://img.shields.io/badge/Arizona%20RP-поддержка-orange?style=for-the-badge" alt="Arizona RP">
 </p>
@@ -255,6 +255,29 @@ _Автор: Baretti_
 - Настраиваемая тема интерфейса
 
 _Автор: fa1ser_
+
+</details>
+
+---
+
+<details>
+<summary><strong>🛡️ ArizonaMemoryGuard</strong></summary>
+
+Следит за памятью GTA и при её нехватке пытается освободить ресурсы. Может сократить число вылетов по этой причине. Полностью исключить вылеты скрипт не может.
+
+Очистка включается автоматически и работает даже в свёрнутой игре.
+
+~~~text
+/memguard        — статистика памяти
+/memguard clean  — запросить очистку
+/memguard off    — отключить очистку
+/memguard on     — включить очистку
+/memguard mark   — добавить отметку в журнал
+~~~
+
+> При запуске выгружает активный ArizonaMarketStreamer. В журналах CSV сохраняются ник и координаты персонажа.
+
+_Автор: ModioZodio_
 
 </details>
 
