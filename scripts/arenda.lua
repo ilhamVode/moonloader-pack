@@ -4,10 +4,6 @@ local keys = require "vkeys"
 local ffi = require "ffi"
 local jsoncfg = require "jsoncfg"
 local fa6 = require "fAwesome6"
-local hasRequests, requests = pcall(require, "requests")
-if not hasRequests then
-    requests = nil
-end
 local encoding = require "encoding"
 encoding.default = "CP1251"
 local u8 = encoding.UTF8
@@ -24,127 +20,9 @@ end
 
 local itemID = 0
 
-local SCRIPT_META = { VERSION = "V9.0", AUTHOR = "Baretti" }
+local SCRIPT_META = { VERSION = "V9.0.1", AUTHOR = "Baretti" }
 local SCRIPT_VERSION = SCRIPT_META.VERSION
 local SCRIPT_AUTHOR = SCRIPT_META.AUTHOR
-local UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/ArendaHelper/ArendaHelper/refs/heads/main/updates.json"
-local FORUM_THREAD_URL = "https://www.blast.hk/threads/249837/"
-local UPDATE_REQUEST_TIMEOUT = 8
-local UPDATE_POPUP_MAX_LINES = 7
-local UPDATE_POPUP_WIDTH = 620
-
-local updateState = {
-    checked = false,
-    checking = false,
-    hasUpdate = false,
-    popupVisible = false,
-    popupAlpha = 0.00,
-    popupState = false,
-    popupDuration = 0.25,
-    popupThread = nil,
-    latestVersion = SCRIPT_VERSION,
-    changelog = {}
-}
-
-local function setUpdatePopupVisible(visible)
-    visible = visible == true
-
-    local currentVisible = updateState.popupVisible == true
-    local currentAlpha = tonumber(updateState.popupAlpha) or 0.00
-
-    if visible == updateState.popupState then
-        if visible and currentVisible and currentAlpha >= 0.999 then
-            return false
-        end
-        if (not visible) and (not currentVisible) and currentAlpha <= 0.001 then
-            return false
-        end
-    end
-
-    if visible then
-        updateState.popupVisible = true
-    end
-    updateState.popupState = visible
-
-    if updateState.popupThread and updateState.popupThread:status() ~= "dead" then
-        return true
-    end
-
-    updateState.popupThread =
-        lua_thread.create(
-        function()
-            local lastTick = os.clock()
-
-            while true do
-                wait(0)
-
-                local now = os.clock()
-                local delta = now - lastTick
-                if delta < 0.00 then
-                    delta = 0.00
-                end
-                lastTick = now
-
-                local target = updateState.popupState and 1.00 or 0.00
-                local duration = tonumber(updateState.popupDuration) or 0.25
-                if duration <= 0.00 then
-                    duration = 0.01
-                end
-
-                local current = tonumber(updateState.popupAlpha) or 0.00
-                local step = delta / duration
-
-                if target > current then
-                    current = math.min(target, current + step)
-                elseif target < current then
-                    current = math.max(target, current - step)
-                end
-
-                updateState.popupAlpha = current
-
-                if current <= 0.001 and not updateState.popupState then
-                    updateState.popupVisible = false
-                end
-
-                if (updateState.popupState and current >= 0.999) or ((not updateState.popupState) and current <= 0.001) then
-                    break
-                end
-            end
-        end
-    )
-
-    return true
-end
-
-local function hideUpdatePopupImmediately()
-    updateState.popupState = false
-    updateState.popupVisible = false
-    updateState.popupAlpha = 0.00
-end
-
-local function openForumThread()
-    if FORUM_THREAD_URL == "" then
-        sampAddChatMessage("[АРЕНДА] Ссылка на форум не настроена.", 0xFFFF00)
-        return false
-    end
-
-    local commands = {
-        'cmd /c start "" "' .. FORUM_THREAD_URL .. '"',
-        'start "" "' .. FORUM_THREAD_URL .. '"',
-        'explorer "' .. FORUM_THREAD_URL .. '"'
-    }
-
-    for i = 1, #commands do
-        local ok, result = pcall(os.execute, commands[i])
-        if ok and (result == true or result == 0 or result == "exit") then
-            return true
-        end
-    end
-
-    sampAddChatMessage("[АРЕНДА] Не удалось открыть ссылку. Откройте вручную: " .. FORUM_THREAD_URL, 0xFFFF00)
-    return false
-end
-
 local ui = {
     show = new.bool(false),
     showInventoryItemIds = new.bool(false),
@@ -787,12 +665,6 @@ local ICONS = {
     TEXT_RATE_CALC = fa6.CALCULATOR or fa6.GEAR or fa6.SLIDERS or "C",
     TEXT_TOTAL = fa6.COINS or fa6.MONEY_BILL or fa6.MONEY_BILL_WAVE or "$",
     TITLE = fa6.BOX_OPEN or fa6.BOX or fa6.CUBE or fa6.CUBES or "A",
-    UPDATE = fa6.CLOUD_ARROW_DOWN or fa6.CIRCLE_UP or fa6.DOWNLOAD or "U",
-    CHANGELOG = fa6.LIST_CHECK or fa6.CLIPBOARD_LIST or fa6.LIST or "N",
-    CHANGELOG_ITEM = fa6.CIRCLE_CHECK or fa6.CHECK or "-",
-    DOWNLOAD = fa6.DOWNLOAD or fa6.CLOUD_ARROW_DOWN or "D",
-    CLOSE = fa6.XMARK or fa6.CIRCLE_XMARK or "X",
-    VERSION = fa6.CODE_BRANCH or fa6.TAG or "V"
 }
 local TAB_LABELS = {
     SETTINGS = tostring(ICONS.SETTINGS) .. " " .. uiLabel("TAB_SETTINGS") .. "##tab_settings",
@@ -1945,348 +1817,6 @@ function trim(s)
     return (s or ""):match("^%s*(.-)%s*$")
 end
 
-local function normalizeVersionToken(versionText)
-    if type(versionText) ~= "string" then
-        return nil
-    end
-
-    local core = versionText:upper():match("V%s*(%d[%d%.]*)")
-    if not core then
-        core = versionText:match("(%d[%d%.]*)")
-    end
-    if not core then
-        return nil
-    end
-
-    core = core:gsub("%.+", "."):gsub("^%.+", ""):gsub("%.+$", "")
-    if core == "" then
-        return nil
-    end
-
-    return "V" .. core
-end
-
-local function splitVersionParts(versionText)
-    local normalized = normalizeVersionToken(versionText)
-    if not normalized then
-        return nil
-    end
-
-    local parts = {}
-    for token in normalized:gsub("^V", ""):gmatch("%d+") do
-        parts[#parts + 1] = tonumber(token) or 0
-    end
-
-    if #parts == 0 then
-        return nil
-    end
-
-    return parts
-end
-
-local function compareVersions(leftVersion, rightVersion)
-    local leftParts = splitVersionParts(leftVersion)
-    local rightParts = splitVersionParts(rightVersion)
-
-    if not leftParts or not rightParts then
-        return 0
-    end
-
-    local maxLen = math.max(#leftParts, #rightParts)
-    for i = 1, maxLen do
-        local left = leftParts[i] or 0
-        local right = rightParts[i] or 0
-        if left > right then
-            return 1
-        end
-        if left < right then
-            return -1
-        end
-    end
-
-    return 0
-end
-
-local function decodeHtmlEntities(text)
-    text = tostring(text or "")
-    text = text:gsub("&nbsp;", " ")
-    text = text:gsub("&quot;", '"')
-    text = text:gsub("&amp;", "&")
-    text = text:gsub("&lt;", "<")
-    text = text:gsub("&gt;", ">")
-    text = text:gsub("&#(%d+);", function(num)
-        local code = tonumber(num)
-        if code and code >= 32 and code <= 126 then
-            return string.char(code)
-        end
-        return " "
-    end)
-
-    return text
-end
-
-local function htmlToPlainText(html)
-    local text = tostring(html or "")
-    text = text:gsub("\r", "\n")
-    text = text:gsub("<[bB][rR]%s*/?>", "\n")
-    text = text:gsub("</[pP]>", "\n")
-    text = text:gsub("</[lL][iI]>", "\n")
-    text = text:gsub("<[lL][iI][^>]*>", "- ")
-    text = text:gsub("<[^>]+>", " ")
-    text = decodeHtmlEntities(text)
-    text = text:gsub("[ \t]+", " ")
-    text = text:gsub("\n%s+", "\n")
-    text = text:gsub("\n\n+", "\n")
-
-    return text
-end
-
-local function extractLatestVersionToken(text)
-    if type(text) ~= "string" then
-        return nil
-    end
-
-    local latest = nil
-    for token in text:gmatch("[Vv]%s*%d%d?%.%d+[%d%.]*") do
-        local normalized = normalizeVersionToken(token)
-        if normalized and (not latest or compareVersions(normalized, latest) > 0) then
-            latest = normalized
-        end
-    end
-
-    return latest
-end
-
-local function extractChangelogFromText(plainText, latestVersion)
-    local lines = {}
-    local seen = {}
-
-    plainText = tostring(plainText or "")
-    local scope = plainText
-
-    if latestVersion then
-        local pos = plainText:find(latestVersion, 1, true)
-        if pos then
-            scope = plainText:sub(pos, math.min(#plainText, pos + 2600))
-        end
-    end
-
-    for rawLine in scope:gmatch("[^\n]+") do
-        local line = trim(rawLine)
-        line = line:gsub("^[-•*%d%.%)%s]+", "")
-        line = line:gsub("%s+", " ")
-
-        if line ~= "" then
-            local lowered = line:lower()
-            local isChange = false
-
-            if latestVersion and line:find(latestVersion, 1, true) then
-                isChange = true
-            end
-
-            if
-                lowered:find("добав", 1, true) or lowered:find("исправ", 1, true) or lowered:find("фикс", 1, true) or
-                    lowered:find("измен", 1, true) or
-                    lowered:find("оптим", 1, true) or
-                    lowered:find("улучш", 1, true)
-             then
-                isChange = true
-            end
-
-            if isChange then
-                line = utf8ToCp1251Safe(line)
-                if #line > 118 then
-                    line = line:sub(1, 115) .. "..."
-                end
-
-                if not seen[line] then
-                    lines[#lines + 1] = line
-                    seen[line] = true
-                end
-
-                if #lines >= UPDATE_POPUP_MAX_LINES then
-                    break
-                end
-            end
-        end
-    end
-
-    if #lines == 0 then
-        lines = {
-            cp1251("Новая версия найдена на форуме."),
-            cp1251("Полный список изменений откройте кнопкой «Обновить».")
-        }
-    end
-
-    return lines
-end
-
-local function extractChangelogFromManifest(changelogValue)
-    local lines = {}
-
-    local function pushLine(raw)
-        local line = trim(utf8ToCp1251Safe(tostring(raw or "")))
-        if line == "" then
-            return
-        end
-
-        if #line > 118 then
-            line = line:sub(1, 115) .. "..."
-        end
-
-        lines[#lines + 1] = line
-    end
-
-    if type(changelogValue) == "table" then
-        for i = 1, #changelogValue do
-            pushLine(changelogValue[i])
-            if #lines >= UPDATE_POPUP_MAX_LINES then
-                break
-            end
-        end
-    elseif type(changelogValue) == "string" then
-        for rawLine in changelogValue:gmatch("[^\r\n]+") do
-            pushLine(rawLine)
-            if #lines >= UPDATE_POPUP_MAX_LINES then
-                break
-            end
-        end
-    end
-
-    if #lines == 0 then
-        lines = {
-            cp1251("Новая версия найдена."),
-            cp1251("Подробности доступны по кнопке «Обновить».")
-        }
-    end
-
-    return lines
-end
-
-local function requestUpdateInfo()
-    if not requests then
-        return nil, nil, cp1251("Библиотека requests не найдена для проверки обновлений.")
-    end
-
-    if UPDATE_MANIFEST_URL == "" then
-        return nil, nil, cp1251("Ссылка на updates.json не настроена.")
-    end
-
-    local ok, response =
-        pcall(
-        requests.get,
-        UPDATE_MANIFEST_URL,
-        {
-            timeout = UPDATE_REQUEST_TIMEOUT,
-            headers = {
-                ["User-Agent"] = "ArendaUpdater/1.0",
-                ["Accept"] = "application/json"
-            }
-        }
-    )
-
-    if not ok or type(response) ~= "table" then
-        return nil, nil, cp1251("Ошибка запроса при проверке обновления.")
-    end
-
-    local status = tonumber(response.status_code) or 0
-    if status < 200 or status >= 400 then
-        return nil, nil, cp1251("Сервер updates.json недоступен (HTTP " .. tostring(status) .. ").")
-    end
-
-    local body = tostring(response.text or "")
-    if body == "" then
-        return nil, nil, cp1251("updates.json вернул пустой ответ.")
-    end
-
-    local payload = nil
-
-    if type(response.json) == "function" then
-        local jsonOk, decoded = pcall(response.json)
-        if jsonOk and type(decoded) == "table" then
-            payload = decoded
-        end
-    end
-
-    if type(payload) ~= "table" then
-        local hasCjson, cjson = pcall(require, "cjson.safe")
-        if hasCjson and cjson then
-            payload = cjson.decode(body)
-        end
-    end
-
-    if type(payload) ~= "table" then
-        return nil, nil, cp1251("Некорректный формат updates.json.")
-    end
-
-    local latestVersion =
-        normalizeVersionToken(
-        tostring(payload.version or payload.latest_version or payload.latest or payload.script_version or "")
-    )
-
-    if not latestVersion then
-        return nil, nil, cp1251("В updates.json не найдено поле version.")
-    end
-
-
-    local changelog = extractChangelogFromManifest(payload.changelog or payload.changes or payload.notes)
-    return latestVersion, changelog, nil
-end
-
-local function startUpdateCheck(force)
-    force = force == true
-
-    if updateState.checking then
-        return false
-    end
-
-    if updateState.checked and not force then
-        return false
-    end
-
-    updateState.checking = true
-    if force then
-        updateState.checked = false
-    end
-
-    lua_thread.create(
-        function()
-            local latestVersion, changelog, err = requestUpdateInfo()
-
-            updateState.checked = true
-            updateState.checking = false
-
-            if latestVersion and compareVersions(latestVersion, SCRIPT_VERSION) > 0 then
-                updateState.hasUpdate = true
-                setUpdatePopupVisible(true)
-                updateState.latestVersion = latestVersion
-                updateState.changelog = changelog or {}
-
-                sampAddChatMessage(
-                    string.format("[АРЕНДА] Обновление доступно: %s -> %s", SCRIPT_VERSION, latestVersion),
-                    0xFFFF00
-                )
-                return
-            end
-
-            updateState.hasUpdate = false
-            setUpdatePopupVisible(false)
-            updateState.latestVersion = latestVersion or SCRIPT_VERSION
-            updateState.changelog = changelog or {}
-
-            if force then
-                if err then
-                    sampAddChatMessage("[АРЕНДА] " .. err, 0xFFFF00)
-                else
-                    sampAddChatMessage("[АРЕНДА] Обновление не найдено. Установлена актуальная версия.", 0xFFFF00)
-                end
-            end
-        end
-    )
-
-    return true
-end
-
 function parseMoneyToken(token)
     token = trim(token)
     if token == "" then
@@ -2418,7 +1948,6 @@ local quietModeEnabled = false
 local rawSampAddChatMessage = sampAddChatMessage
 local QUIET_CHAT_SUPPRESS_PATTERNS = {
     "Успешно загружен",
-    "Обновление не найдено",
     "Поиск предметов начат",
     "Обработана ячейка",
     "Ищу предмет ID",
@@ -2459,7 +1988,6 @@ local QUIET_CHAT_IMPORTANT_PATTERNS = {
     "Пропущ",
     "пропущ",
     "Тихий режим",
-    "Обновление доступно"
 }
 
 function isQuietChatMessageImportant(message)
@@ -5731,130 +5259,6 @@ function drawCreateRentItemPopup()
     end
 end
 
-local function drawUpdatePopupWindow()
-    if not updateState.popupVisible then
-        return
-    end
-
-    local resX, resY = getScreenResolution()
-    imgui.SetNextWindowPos(imgui.ImVec2(resX / 2, resY / 2), imgui.Cond.Always, imgui.ImVec2(0.5, 0.5))
-    imgui.SetNextWindowSize(imgui.ImVec2(UPDATE_POPUP_WIDTH, 420), imgui.Cond.Always)
-
-    imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0.08, 0.11, 0.16, 0.98))
-    imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(0.21, 0.54, 0.88, 0.65))
-    imgui.PushStyleColor(imgui.Col.TitleBg, imgui.ImVec4(0.10, 0.25, 0.42, 0.96))
-    imgui.PushStyleColor(imgui.Col.TitleBgActive, imgui.ImVec4(0.12, 0.34, 0.56, 1.00))
-    imgui.PushStyleColor(imgui.Col.TitleBgCollapsed, imgui.ImVec4(0.10, 0.25, 0.42, 0.86))
-    imgui.PushStyleColor(imgui.Col.Separator, imgui.ImVec4(0.24, 0.45, 0.67, 0.72))
-    imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(0.16, 0.54, 0.87, 0.95))
-    imgui.PushStyleColor(imgui.Col.ButtonHovered, imgui.ImVec4(0.21, 0.63, 0.96, 1.00))
-    imgui.PushStyleColor(imgui.Col.ButtonActive, imgui.ImVec4(0.12, 0.44, 0.76, 1.00))
-    imgui.PushStyleVarVec2(imgui.StyleVar.WindowPadding, imgui.ImVec2(20, 18))
-    imgui.PushStyleVarFloat(imgui.StyleVar.WindowRounding, 10)
-    imgui.PushStyleVarVec2(imgui.StyleVar.FramePadding, imgui.ImVec2(12, 8))
-    imgui.PushStyleVarVec2(imgui.StyleVar.WindowTitleAlign, imgui.ImVec2(0.5, 0.5))
-
-    local popupAlpha = tonumber(updateState.popupAlpha) or 0.00
-    if popupAlpha < 0.00 then
-        popupAlpha = 0.00
-    elseif popupAlpha > 1.00 then
-        popupAlpha = 1.00
-    end
-    imgui.PushStyleVarFloat(imgui.StyleVar.Alpha, popupAlpha)
-
-    local popupTitle = tostring(ICONS.TITLE) .. "  ArendaHelper##updatePopup"
-    imgui.Begin(popupTitle, nil, imgui.WindowFlags.NoResize + imgui.WindowFlags.NoCollapse)
-
-    if imgui.SetWindowFontScale then
-        imgui.SetWindowFontScale(1.22)
-    end
-
-    local function drawCenteredText(text, color)
-        local contentWidth = imgui.GetContentRegionAvail().x
-        local textWidth = imgui.CalcTextSize(text).x
-        local cursorX = imgui.GetCursorPosX()
-
-        if textWidth > contentWidth then
-            if color then
-                imgui.PushStyleColor(imgui.Col.Text, color)
-            end
-            imgui.TextWrapped(text)
-            if color then
-                imgui.PopStyleColor()
-            end
-            return
-        end
-
-        imgui.SetCursorPosX(cursorX + (contentWidth - textWidth) * 0.5)
-
-        if color then
-            imgui.TextColored(color, text)
-        else
-            imgui.Text(text)
-        end
-    end
-
-    drawCenteredText(tostring(ICONS.UPDATE) .. " " .. u8("Обновление доступно"), imgui.ImVec4(0.34, 0.90, 0.48, 1.00))
-    drawCenteredText(tostring(ICONS.VERSION) .. " " .. u8(("%s -> %s"):format(SCRIPT_VERSION, updateState.latestVersion or "?")), imgui.ImVec4(0.82, 0.89, 0.98, 1.00))
-
-    imgui.Spacing()
-    imgui.Separator()
-    imgui.Spacing()
-
-    drawCenteredText(tostring(ICONS.CHANGELOG) .. " " .. u8("Что нового:"), imgui.ImVec4(0.76, 0.82, 0.93, 1.00))
-    imgui.Spacing()
-
-    if #updateState.changelog == 0 then
-        drawCenteredText(u8 "Список изменений недоступен. Откройте тему на форуме.")
-    else
-        for i = 1, #updateState.changelog do
-            drawCenteredText(tostring(ICONS.CHANGELOG_ITEM) .. " " .. u8(updateState.changelog[i]))
-        end
-    end
-
-    imgui.Spacing()
-    local updateHintColor = imgui.ImVec4(0.95, 0.78, 0.38, 1.00)
-    drawCenteredText(u8("Новая версия найдена, но файл скрипта нужно заменить вручную."), updateHintColor)
-    drawCenteredText(u8(("Нажмите «Обновить», чтобы открыть страницу версии %s."):format(updateState.latestVersion or "?")), updateHintColor)
-
-    local btnHeight = 42
-    local btnGap = 12
-    local reserveBottom = btnHeight + 10
-
-    local availY = imgui.GetContentRegionAvail().y
-    if availY > reserveBottom then
-        imgui.Dummy(imgui.ImVec2(0, availY - reserveBottom))
-    else
-        imgui.Spacing()
-    end
-
-    local availW = imgui.GetContentRegionAvail().x
-    local btnW = math.floor((availW - btnGap) * 0.5)
-    if btnW < 140 then
-        btnW = 140
-    end
-
-    if imgui.Button(tostring(ICONS.DOWNLOAD) .. " " .. u8("Обновить"), imgui.ImVec2(btnW, btnHeight)) then
-        openForumThread()
-        hideUpdatePopupImmediately()
-    end
-    if imgui.IsItemHovered() then
-        imgui.SetTooltip(u8("Открыть тему ArendaHelper на форуме в браузере."))
-    end
-
-
-    imgui.SameLine(0, btnGap)
-
-    if imgui.Button(tostring(ICONS.CLOSE) .. " " .. u8("Закрыть"), imgui.ImVec2(btnW, btnHeight)) then
-        hideUpdatePopupImmediately()
-    end
-
-    imgui.End()
-
-    imgui.PopStyleVar(5)
-    imgui.PopStyleColor(9)
-end
-
 function drawItemsInfoPanel()
     local day, monthName, year, hour, min, sec = getLocalDateTimeNow()
     local restartHours, restartMins = calcExactTimeToRestart()
@@ -6575,16 +5979,6 @@ imgui.OnFrame(
     end
 )
 
-imgui.OnFrame(
-    function()
-        return updateState.popupVisible
-    end,
-    function(cls)
-        cls.HideCursor = false
-        drawUpdatePopupWindow()
-    end
-)
-
 function onWindowMessage(msg, wparam, lparam)
     if msg == 0x100 or msg == 0x101 or msg == 0x104 or msg == 0x105 or msg == 523 or msg == 513 or msg == 516 then
         if (wparam == keys.VK_ESCAPE and manualMinuteRent.active) and not isPauseMenuActive() then
@@ -6636,9 +6030,6 @@ function main()
     sampRegisterChatCommand(
         "arenda",
         function()
-            if updateState.popupVisible then
-                hideUpdatePopupImmediately()
-            end
             menu.switch()
         end
     )
@@ -6656,7 +6047,6 @@ function main()
                     "[АРЕНДА] Успешно загружен | Автор: " .. SCRIPT_AUTHOR .. " | Версия: " .. SCRIPT_VERSION,
                     0xFFFF00
                 )
-                startUpdateCheck(true)
             end
             spawnMessageDueAt = nil
         end

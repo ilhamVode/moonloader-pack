@@ -3,7 +3,7 @@
   "name": "ModioZodio MoonLoader Pack",
   "owner": "ModioZodio",
   "homepage": "https://github.com/ilhamVode/moonloader-pack",
-  "updated_at": "2026-12-19 MSK (Modio Manager 1.10.7)",
+  "updated_at": "2026-12-24 MSK (Modio Manager 1.10.10)",
   "notes": "Менеджер MoonLoader-скриптов для Arizona RP: установка, обновление и удаление прямо из игры без ручного поиска файлов.",
   "news": [
     {
@@ -144,10 +144,31 @@
   ],
   "manager": {
     "file": "modio_manager.lua",
-    "version": "1.10.7",
-    "updated_at": "2026-12-19",
+    "version": "1.10.10",
+    "updated_at": "2026-12-24",
     "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/modio_manager.lua",
     "changelog": [
+      {
+        "version": "1.10.10",
+        "date": "2026-12-24",
+        "changes": [
+          "В каталоге обновлены Arenda Helper и News Helper. Управление обновлениями этих скриптов перенесено в Modio Manager."
+        ]
+      },
+      {
+        "version": "1.10.9",
+        "date": "2026-12-24",
+        "changes": [
+          "В каталог добавлен ArizonaMemoryGuard 1.2.0 для диагностики памяти и снижения риска вылетов при её нехватке."
+        ]
+      },
+      {
+        "version": "1.10.8",
+        "date": "2026-12-24",
+        "changes": [
+          "При нажатии на звезду карточка больше не мигает. Прокрутка и раскрытые разделы сохраняются."
+        ]
+      },
       {
         "version": "1.10.7",
         "date": "2026-12-19",
@@ -1052,8 +1073,8 @@
       "category": "Торговля",
       "name": "Arenda Helper",
       "file": "arenda.lua",
-      "version": "V9.0",
-      "updated_at": "2026-06-16",
+      "version": "V9.0.1",
+      "updated_at": "2026-12-24",
       "hidden": false,
       "author": "Baretti",
       "description": "Помощник сдачи аксессуаров и предметов в аренду на серверах Arizona RP. Позволяет быстро настроить ID предмета, цену, срок аренды и запускать сдачу через удобное mimgui-окно.",
@@ -1072,6 +1093,14 @@
       "notes": "Требования: MoonLoader 0.26, mimgui, samp.events, vkeys, fAwesome6, jsoncfg. Автор указан из SCRIPT_META: Baretti.",
       "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/scripts/arenda.lua",
       "changelog": [
+        {
+          "version": "V9.0.1",
+          "date": "2026-12-24",
+          "changes": [
+            "Убраны автоматическая проверка обновлений при входе в игру и окно с предложением обновиться.",
+            "Обновить скрипт можно через Modio Manager."
+          ]
+        },
         {
           "version": "V9.0",
           "date": "2026-06-16",
@@ -1092,8 +1121,8 @@
       "category": "Информация",
       "name": "News Helper",
       "file": "NewsHelper.lua",
-      "version": "4.3",
-      "updated_at": "2026-06-16",
+      "version": "4.3.1",
+      "updated_at": "2026-12-24",
       "hidden": false,
       "author": "fa1ser",
       "description": "Помощник для сотрудников СМИ на Arizona RP. Упрощает редакцию объявлений, эфиры, собеседования, экзамены и ведет статистику работы.",
@@ -1112,6 +1141,14 @@
       "notes": "Требования: MoonLoader, mimgui, samp.events, fAwesome6, memory, mimgui_hotkeys, encoding. Автор указан из script_author: fa1ser.",
       "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/scripts/NewsHelper.lua",
       "changelog": [
+        {
+          "version": "4.3.1",
+          "date": "2026-12-24",
+          "changes": [
+            "Убраны встроенная проверка обновлений, загрузка новой версии и кнопки «Проверить обновления» и «Обновить».",
+            "Обновить скрипт можно через Modio Manager."
+          ]
+        },
         {
           "version": "4.3",
           "date": "2026-06-16",
@@ -1170,6 +1207,47 @@
         }
       ],
       "status": "actual"
+    },
+    {
+      "id": "arizonamemoryguard",
+      "order": 11,
+      "summary": "Может сократить число вылетов при нехватке памяти.",
+      "emoji": "🛡️",
+      "category": "Утилиты",
+      "name": "ArizonaMemoryGuard",
+      "file": "ArizonaMemoryGuard.lua",
+      "version": "1.2.0",
+      "updated_at": "2026-12-24",
+      "hidden": false,
+      "author": "ModioZodio",
+      "description": "Если после долгой игры GTA вылетает при подгрузке моделей и текстур, одной из причин может быть нехватка памяти. ArizonaMemoryGuard следит за тем, сколько места осталось в адресном пространстве игры, и при нехватке пытается освободить ресурсы. Это может сократить число таких вылетов. Ошибки других скриптов, сбои драйвера и сами утечки памяти он не исправляет.",
+      "commands": [
+        "/memguard - посмотреть статистику памяти",
+        "/memguard clean - поставить очистку в очередь",
+        "/memguard off - отключить очистку и отменить текущий запрос",
+        "/memguard on - снова включить очистку",
+        "/memguard mark - отметить момент в журнале диагностики"
+      ],
+      "usage": "После загрузки скрипта очистка уже включена. Можно играть как обычно, в том числе сворачивать игру. Если появились подтормаживания, введите /memguard mark, чтобы позже найти этот момент в журнале. Для ручной очистки используйте /memguard clean. Скрипт дождётся подходящего момента, поэтому повторять команду не нужно.",
+      "features": [
+        "Отслеживает объём свободной памяти и размер крупнейшего свободного блока",
+        "Реже повторяет очистку, если она почти не помогает",
+        "Возвращается к обычной частоте очистки при ухудшении ситуации",
+        "Откладывает очистку, пока загружаются модели или недоступно устройство Direct3D"
+      ],
+      "notes": "Требуется 32-битный MoonLoader. При несовместимой версии GTA скрипт отключается. При запуске выгружает ArizonaMarketStreamer, если тот активен. Журналы CSV в moonloader\\logs содержат ник и координаты персонажа. Перед публикацией проверьте их содержимое.",
+      "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/scripts/ArizonaMemoryGuard.lua",
+      "changelog": [
+        {
+          "version": "1.2.0",
+          "date": "2026-12-24",
+          "changes": [
+            "Сокращено число повторных очисток с малым эффектом.",
+            "Свежий замер памяти используется повторно перед очисткой.",
+            "Добавлены проверки состояния Direct3D и загрузчика моделей в активном окне игры."
+          ]
+        }
+      ]
     }
   ]
 }

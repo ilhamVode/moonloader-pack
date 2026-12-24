@@ -876,12 +876,7 @@ function render() {
           (s.forbidden ? icon("alert-triangle") : "") +
           "</span></span></button>" +
           status(s) +
-          btn(
-            "fav",
-            fav(s) ? "star-filled" : "star",
-            fav(s) ? "Убрать из избранного" : "В избранное",
-            "starBtn",
-          ) +
+          btn("fav", "star", "В избранное", "starBtn") +
           "</div>",
       )
       .join("") ||
@@ -931,6 +926,19 @@ function render() {
   $("[data-do=prev]").disabled = page === 1;
   $("[data-do=next]").disabled = page >= pages;
   detail();
+  // Keep favorite state outside the HTML keys used by reconcile() and swap().
+  for (const button of document.querySelectorAll('[data-do="fav"]')) {
+    if (button.closest(".departing")) continue;
+    const id = button.closest(".row")?.dataset.id ?? selected?.id;
+    const active = prefs.fav.includes(id);
+    if (button.getAttribute("aria-pressed") === String(active)) continue;
+    const name = active ? "star-filled" : "star";
+    button.title = active ? "Убрать из избранного" : "В избранное";
+    button.setAttribute("aria-label", button.title);
+    button.setAttribute("aria-pressed", String(active));
+    button.querySelector("svg").setAttribute("class", name);
+    button.querySelector("use").setAttribute("href", "icons.svg#" + name);
+  }
 }
 function detail() {
   const s = selected,
@@ -1018,7 +1026,7 @@ function detail() {
           : icon("download") + "Установить") +
         "</button>") +
     (s.installed ? btn("remove", "trash", "Удалить", "danger") : "") +
-    btn("fav", fav(s) ? "star-filled" : "star", "Избранное") +
+    btn("fav", "star", "В избранное") +
     "</div>";
   swap(a, content);
 }
