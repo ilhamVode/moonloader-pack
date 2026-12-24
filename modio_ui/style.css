@@ -440,6 +440,7 @@ option {
   white-space: nowrap;
 }
 .desc,
+dialog label.remember,
 p {
   color: #ccd1e6;
   font-weight: 400;
@@ -1586,15 +1587,8 @@ dialog label.remember {
   gap: 10px;
   height: auto;
   min-height: 42px;
-  color: #f2f1ff;
-  font-weight: 600;
-  font-size: clamp(14px, 0.94em, 15px);
-  line-height: 1.26;
-}
-.remember small {
-  color: #b2bad6;
-  font-weight: 400;
-  margin-top: 3px;
+  font-size: 1em;
+  white-space: nowrap;
 }
 .remember input[type="checkbox"] {
   width: 21px;

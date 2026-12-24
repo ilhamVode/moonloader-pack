@@ -420,9 +420,7 @@ function confirmAction(op, chosen, label) {
   const option = scope
     ? '<label class="remember"><input type="checkbox" data-skip="' +
       scope +
-      '"><span>Больше не спрашивать<small>' +
-      confirmationLabels[scope] +
-      "</small></span></label>"
+      '">Больше не спрашивать</label>'
     : "";
   targets = chosen;
   const deleting = ["purge", "delete"].includes(op);
