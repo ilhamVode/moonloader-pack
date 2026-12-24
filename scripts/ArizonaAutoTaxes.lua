@@ -842,7 +842,7 @@ end
 
 -- ЗАПУСК ОПЛАТЫ: проверяет переключатели и игрока, не допускает второй процедуры.
 -- Здесь начинается ручная и автоматическая оплата; меню закрывается перед работой с телефоном.
-local function startTaxPayment(fast, source, forceLearn)
+local function startTaxPayment(fast, source)
     source = source or 'manual'
     if paymentRunning then chat('\206\239\235\224\242\224 \243\230\229 \226\251\239\238\235\237\255\229\242\241\255') return false end
     if not enabled[0] then chat('\209\234\240\232\239\242 \226\251\234\235\254\247\229\237. \194\234\235\254\247\232\242\229 \229\227\238 \226 /tax.') return false end
@@ -864,7 +864,7 @@ local function startTaxPayment(fast, source, forceLearn)
     paymentRunning, paymentSent = true, false
     pendingDialog, resultSignal = nil, nil
     phoneCefConfirmed, phoneOpenedByScript = false, false
-    learningBank = forceLearn == true or not haveBank
+    learningBank = not haveBank
     bankLearnCandidate = nil
     startedAt = now()
     if cfg.settings.closeBanners then
@@ -1260,9 +1260,8 @@ local function tick()
     if manualRequested then
         local request = manualRequested
         local fast = request == 'fast'
-        local forceLearn = request == 'learn'
         manualRequested = false
-        startTaxPayment(fast, 'manual', forceLearn)
+        startTaxPayment(fast, 'manual')
     end
 
     tickPayment(t)
@@ -1800,16 +1799,6 @@ function main()
             menuNeedsLayout = true
             main_window_state[0] = true
         end
-    end)
-    sampRegisterChatCommand('ceflearn', function()
-        if paymentRunning then chat('\206\239\235\224\242\224 \243\230\229 \226\251\239\238\235\237\255\229\242\241\255') return end
-        manualRequested = 'learn'
-    end)
-    sampRegisterChatCommand('cefclearbank', function()
-        if paymentRunning then return end
-        cfg.settings.bankCefPayload='launchedApp|24'
-        saveConfig()
-        chat(u8:decode('Настройки банка восстановлены.'))
     end)
     chat('\209\234\240\232\239\242 \231\224\227\240\243\230\229\237. \204\229\237\254: /tax')
     while true do
