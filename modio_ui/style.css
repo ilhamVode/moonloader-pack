@@ -592,6 +592,13 @@ p {
   color: #bcadff;
   font-size: 0.95em;
 }
+.cmd small {
+  display: inline;
+  margin: 0;
+  color: #969bb0;
+  font-family: monospace;
+  font-weight: 400;
+}
 code {
   overflow: hidden;
   text-overflow: ellipsis;
