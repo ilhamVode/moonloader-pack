@@ -3,7 +3,7 @@
   "name": "ModioZodio MoonLoader Pack",
   "owner": "ModioZodio",
   "homepage": "https://github.com/ilhamVode/moonloader-pack",
-  "updated_at": "2026-12-24 MSK (Modio Manager 1.10.9)",
+  "updated_at": "2026-12-24 MSK (Modio Manager 1.10.10)",
   "notes": "Менеджер MoonLoader-скриптов для Arizona RP: установка, обновление и удаление прямо из игры без ручного поиска файлов.",
   "news": [
     {
@@ -144,10 +144,17 @@
   ],
   "manager": {
     "file": "modio_manager.lua",
-    "version": "1.10.9",
+    "version": "1.10.10",
     "updated_at": "2026-12-24",
     "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/modio_manager.lua",
     "changelog": [
+      {
+        "version": "1.10.10",
+        "date": "2026-12-24",
+        "changes": [
+          "В каталоге обновлены Arenda Helper и News Helper. Управление обновлениями этих скриптов перенесено в Modio Manager."
+        ]
+      },
       {
         "version": "1.10.9",
         "date": "2026-12-24",
@@ -1066,8 +1073,8 @@
       "category": "Торговля",
       "name": "Arenda Helper",
       "file": "arenda.lua",
-      "version": "V9.0",
-      "updated_at": "2026-06-16",
+      "version": "V9.0.1",
+      "updated_at": "2026-12-24",
       "hidden": false,
       "author": "Baretti",
       "description": "Помощник сдачи аксессуаров и предметов в аренду на серверах Arizona RP. Позволяет быстро настроить ID предмета, цену, срок аренды и запускать сдачу через удобное mimgui-окно.",
@@ -1086,6 +1093,14 @@
       "notes": "Требования: MoonLoader 0.26, mimgui, samp.events, vkeys, fAwesome6, jsoncfg. Автор указан из SCRIPT_META: Baretti.",
       "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/scripts/arenda.lua",
       "changelog": [
+        {
+          "version": "V9.0.1",
+          "date": "2026-12-24",
+          "changes": [
+            "Убраны автоматическая проверка обновлений при входе в игру и окно с предложением обновиться.",
+            "Обновить скрипт можно через Modio Manager."
+          ]
+        },
         {
           "version": "V9.0",
           "date": "2026-06-16",
@@ -1106,8 +1121,8 @@
       "category": "Информация",
       "name": "News Helper",
       "file": "NewsHelper.lua",
-      "version": "4.3",
-      "updated_at": "2026-06-16",
+      "version": "4.3.1",
+      "updated_at": "2026-12-24",
       "hidden": false,
       "author": "fa1ser",
       "description": "Помощник для сотрудников СМИ на Arizona RP. Упрощает редакцию объявлений, эфиры, собеседования, экзамены и ведет статистику работы.",
@@ -1126,6 +1141,14 @@
       "notes": "Требования: MoonLoader, mimgui, samp.events, fAwesome6, memory, mimgui_hotkeys, encoding. Автор указан из script_author: fa1ser.",
       "url": "https://github.com/ilhamVode/moonloader-pack/raw/refs/heads/main/scripts/NewsHelper.lua",
       "changelog": [
+        {
+          "version": "4.3.1",
+          "date": "2026-12-24",
+          "changes": [
+            "Убраны встроенная проверка обновлений, загрузка новой версии и кнопки «Проверить обновления» и «Обновить».",
+            "Обновить скрипт можно через Modio Manager."
+          ]
+        },
         {
           "version": "4.3",
           "date": "2026-06-16",

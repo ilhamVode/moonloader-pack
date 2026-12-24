@@ -1,5 +1,5 @@
 script_name('News Helper')
-script_version('4.3')
+script_version('4.3.1')
 script_author('fa1ser')
 
 local imgui         = require 'mimgui'
@@ -604,9 +604,7 @@ local ads = {}
 local font = {}
 local filtered_ads = {}
 local keyBind = {}
-local cheking_update = false
 local last_search_text = ""
-local changelog = ""
 local editor_tab = 1
 local exam_selected_tab = 1
 local selected_week_offset = 0
@@ -801,18 +799,6 @@ function main()
             end
         end
 
-        if update_state then
-            downloadUrlToFile('https://raw.githubusercontent.com/Faiserx/News-Helper/refs/heads/main/News%20Helper.lua', thisScript().path, function(id, status)
-                if status == dlstatus.STATUS_ENDDOWNLOADDATA then
-                    notif('success', 'News Helper', u8:decode('Скрипт успешно обновлен, перезагружаюсь...'), 2000)
-                    thisScript():reload()
-                elseif status == dlstatus.STATUS_ERROR then
-                    notif('error', 'News Helper', u8:decode('Не удалось обновить скрипт!'), 5000)
-                    sampAddChatMessage(u8:decode(tag .. 'Не удалось обновить скрипт! Попробуйте еще раз. Если проблема сохранится - обратитесь к разработчику!'), 0x008080)
-                end
-            end)
-            break
-        end
     end
 end
 
@@ -1160,16 +1146,6 @@ local main_frame = imgui.OnFrame(
                     imgui.Separator()
                     if font[18] then imgui.PushFont(font[18]) end
                     imgui.TextWrapped('Помощник для сотрудников СМИ\n\nВаш персональный ассистент, который делает работу в редакции проще, не нарушая игрового баланса.\nВажно: Это инструмент поддержки, а не автоматизации. Я выступаю за честную игру, поэтому скрипт не выполняет функции бота и требует активного участия игрока.\n\nЕсли у вас есть предложения или идеи по улучшению скрипта, пожалуйста, свяжитесь со мной в личных сообщениях.')
-                    if imgui.LoaderButton(cheking_update, 'Проверить обновления', imgui.ImVec2(225,30)) then
-                        check_update()
-                    end
-                    imgui.SameLine()
-                    if update_found then
-                        if imgui.Button('Обновить', imgui.ImVec2(225,30)) then
-                            update_state = true
-                        end
-                        imgui.TextDisabled('Список изменений:\n'..changelog)
-                    end
                     if font[18] then imgui.PopFont() end
                 elseif current_tab == 2 then
                     if font[18] then imgui.PushFont(font[18]) end
@@ -3487,44 +3463,6 @@ function apply_style()
     copyColor(clr.ButtonActive, t.ButtonActive)
     copyColor(clr.Text, t.Text)
     copyColor(clr.Header, t.Header)
-end
-function check_update()
-    cheking_update = true
-    downloadUrlToFile('https://raw.githubusercontent.com/Faiserx/News-Helper/refs/heads/main/update.ini', config_path .. "/update.ini", function(id, status)
-        if status == dlstatus.STATUS_ENDDOWNLOADDATA then
-            local f = io.open(config_path .. "/update.ini", 'r')
-            local vers, vers_text
-            if f then
-                local content = f:read('*a')
-                vers = content:match('vers=([^\n]+)')
-                vers_text = content:match('vers_text=([^\n]+)')
-                if vers then vers = vers:gsub('\r', '') end
-                if vers_text then vers_text = vers_text:gsub('\r', '') end
-                f:close()
-            end
-            if vers then
-                if tonumber(vers) > tonumber(thisScript().version) then
-                    sampAddChatMessage(u8:decode(tag .. 'Обнаружена новая версия скрипта: ' .. vers .. '! Подробности смотрите в меню.'), 0x008080)
-                    notif('info', 'News Helper', u8:decode('Обнаружено обновление!'), 4000)
-                    update_found = true
-                    changelog = vers_text
-                    cheking_update = false
-				else
-					notif('info', 'News Helper', u8:decode('Обновление не найдено!'), 4000)
-                    cheking_update = false
-                end
-            else
-                sampAddChatMessage(u8:decode(tag .. 'Ошибка проверки обновления. Попробуйте еще раз!'), 0x008080)
-                notif('error', 'News Helper', u8:decode('Ошибка проверки обновления!'), 4000)
-                cheking_update = false
-            end
-            os.remove(config_path .. "/update.ini")
-        elseif status == dlstatus.STATUS_ERROR then
-            sampAddChatMessage(u8:decode(tag .. 'Ошибка проверки обновления. Попробуйте еще раз!'), 0x008080)
-            notif('error', 'News Helper', u8:decode('Ошибка проверки обновления!'), 4000)
-            cheking_update = false
-        end
-    end)
 end
 addEventHandler('onWindowMessage', function(msg, k, lparam)
     if msg == 0x0006 then
