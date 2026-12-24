@@ -190,7 +190,7 @@ conn.on("data", (chunk) => {
 app
   .whenReady()
   .then(async () => {
-    const { catalog, files, saveFavorites } = await import("./catalog.mjs");
+    const { catalog, files, saveFavorites, saveConfirmation } = await import("./catalog.mjs");
     protocol.handle("https", async (req) => {
       const url = new URL(req.url),
         file = url.pathname.slice(1);
@@ -239,6 +239,10 @@ app
               }
             }
             return new Response("clipboard");
+          }
+          if (body.op === "confirmation") {
+            saveConfirmation(body.scope, body.skip);
+            return new Response("ok");
           }
           if (body.op === "favorites") {
             saveFavorites(body.ids);

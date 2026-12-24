@@ -384,7 +384,44 @@ function risks() {
       "Удалить все</button></div></div>",
   );
 }
+const confirmationLabels = {
+  install: "Установка скриптов",
+  update: "Обновление скриптов",
+  manager: "Обновление Modio",
+};
+let skipped = new Set();
+async function remember(scope, skip) {
+  if (inGame) {
+    try {
+      const r = await fetch("action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "confirmation", scope, skip }),
+      });
+      if (!r.ok || (await r.text()) !== "ok") throw Error();
+    } catch {
+      notify("Не удалось сохранить настройку подтверждения.");
+      return false;
+    }
+  }
+  if (skip) skipped.add(scope);
+  else skipped.delete(scope);
+  return true;
+}
 function confirmAction(op, chosen, label) {
+  const item = chosen[0];
+  let scope;
+  if (op === "manager") scope = "manager";
+  if (op === "install" && chosen.length === 1 && !item.forbidden && !item.warning) {
+    if (!item.installed) scope = "install";
+    else if (outdated(item)) scope = "update";
+  }
+  if (scope && skipped.has(scope)) return perform(op, chosen);
+  const option = scope
+    ? '<label class="remember"><input type="checkbox" data-skip="' +
+      scope +
+      '">Больше не спрашивать</label>'
+    : "";
   targets = chosen;
   const deleting = ["purge", "delete"].includes(op);
   const list = chosen.map((s) => "<li>" + esc(s.file) + "</li>").join("");
@@ -410,7 +447,9 @@ function confirmAction(op, chosen, label) {
           esc(chosen[0].warning || "Скрипт запрещён.") +
           "</p>"
         : "") +
-      '<div class="confirm"><button data-do="close">Отмена</button><button class="' +
+      '<div class="confirm">' +
+      option +
+      '<button data-do="close">Отмена</button><button class="' +
       (deleting ? "danger" : "primary") +
       '" data-op="' +
       op +
@@ -743,6 +782,7 @@ async function sync(manual = false) {
     const r = await fetch("catalog");
     if (!r.ok) throw Error();
     data = await r.json();
+    if (inGame) skipped = new Set(data.skipped || []);
     setText($(".build b"), ver(data.manager));
     if (inGame) prefs.fav = data.favorites || [];
     items = data.scripts
@@ -1034,7 +1074,13 @@ function settings() {
       ($("#author").checked ? "checked" : "") +
       '></label><label>Скрыть запрещённые<input type="checkbox" data-filter="safe" ' +
       ($("#safe").checked ? "checked" : "") +
-      '></label><p>Избранное сохраняется локально. В каталоге по пять скриптов на странице.</p><button data-do="manager">' +
+      '></label><h3 class="confirm-title">Запрашивать подтверждение</h3>' +
+      Object.entries(confirmationLabels)
+        .map(([key, title]) =>
+          '<label>' + title + '<input type="checkbox" data-ask="' + key + '"' +
+          (skipped.has(key) ? "" : " checked") + "></label>")
+        .join("") +
+      '<button class="settings-history" data-do="manager">' +
       icon("clock") +
       "История менеджера</button>",
   );
@@ -1044,7 +1090,15 @@ document.onclick = async (e) => {
   const b = e.target.closest("button");
   if (b?.hasAttribute("data-choice")) return;
   if (!b) return;
-  if (b.dataset.op) return perform(b.dataset.op, targets);
+  if (b.dataset.op) {
+    const check = dialog.querySelector("[data-skip]:checked");
+    const chosen = targets;
+    if (check) {
+      b.disabled = true;
+      await remember(check.dataset.skip, true);
+    }
+    return perform(b.dataset.op, chosen);
+  }
   const row = b.closest(".row"),
     d = b.dataset;
   if (row && d.do !== "fav")
@@ -1150,8 +1204,15 @@ document.onclick = async (e) => {
   if (d.page || ["prev", "next"].includes(d.do)) $("#list").scrollTop = 0;
   render();
 };
-document.onchange = (e) => {
+document.onchange = async (e) => {
   const t = e.target;
+  if (t.dataset.skip) return;
+  if (t.dataset.ask) {
+    t.disabled = true;
+    if (!(await remember(t.dataset.ask, !t.checked))) t.checked = !t.checked;
+    t.disabled = false;
+    return;
+  }
   if (t === search) return;
   if (t.dataset.filter) $("#" + t.dataset.filter).checked = t.checked;
   page = 1;

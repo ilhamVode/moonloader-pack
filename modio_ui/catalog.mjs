@@ -22,6 +22,25 @@ const config = path.join(
   managerFile === "modio_mirror.lua" ? "modio_manager_dev" : "modio_manager",
 );
 const favFile = path.join(config, "favorites.json");
+const skipFile = path.join(config, "confirmations.json");
+const scopes = ["install", "update", "manager"];
+function skipped() {
+  try {
+    const list = json(skipFile);
+    if (Array.isArray(list)) return scopes.filter((key) => list.includes(key));
+  } catch {}
+  return [];
+}
+function saveConfirmation(key, skip) {
+  if (!scopes.includes(key) || typeof skip !== "boolean") throw Error("Invalid scope");
+  const next = new Set(skipped());
+  if (skip) next.add(key);
+  else next.delete(key);
+  fs.mkdirSync(config, { recursive: true });
+  const tmp = skipFile + "." + process.pid + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify([...next]), "utf8");
+  fs.renameSync(tmp, skipFile);
+}
 function favorites() {
   try {
     const list = json(favFile);
@@ -153,6 +172,7 @@ function catalog() {
   return {
     scripts,
     favorites: favorites(),
+    skipped: skipped(),
     live,
     cached,
     news: data.news || [],
@@ -174,4 +194,4 @@ const files = {
   "latin.woff2": "font/woff2",
   "cyrillic.woff2": "font/woff2",
 };
-export { catalog, files, saveFavorites };
+export { catalog, files, saveFavorites, saveConfirmation };

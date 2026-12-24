@@ -440,6 +440,7 @@ option {
   white-space: nowrap;
 }
 .desc,
+dialog label.remember,
 p {
   color: #ccd1e6;
   font-weight: 400;
@@ -1574,6 +1575,67 @@ header [data-do="sync"].checking {
   }
 }
 
+dialog .confirm:has(.remember) {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+dialog label.remember {
+  margin-right: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  height: auto;
+  min-height: 42px;
+  font-size: 1em;
+  white-space: nowrap;
+}
+.remember input[type="checkbox"] {
+  width: 21px;
+  height: 21px;
+  border-radius: 6px;
+  border-color: #717a9d;
+  background: #1e2237;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.remember:hover input[type="checkbox"] {
+  border-color: #b39aff;
+}
+.remember input[type="checkbox"]:checked {
+  background: #7046f6;
+  border-color: #ac93ff;
+  box-shadow: 0 0 12px #8055ff42;
+}
+.remember input[type="checkbox"]::after {
+  width: 6px;
+  height: 11px;
+  aspect-ratio: auto;
+  border-radius: 0;
+  background: transparent;
+  border: solid white;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg) scale(0);
+  transition: transform 160ms ease-out;
+}
+.remember input[type="checkbox"]:checked::after {
+  transform: translateY(-1px) rotate(45deg) scale(1);
+}
+dialog .confirm-title {
+  border-top: 1px solid var(--line);
+  padding-top: 1em;
+  margin: 0.7em 0 0.25em;
+  font-size: 1em;
+}
+.settings-history {
+  margin-top: 1em;
+}
+@media (max-width: 510px) {
+  dialog label.remember {
+    flex-basis: 100%;
+  }
+}
 dialog:has([data-op]) {
   width: min(540px, 94vw);
 }
