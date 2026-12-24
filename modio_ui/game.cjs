@@ -218,9 +218,9 @@ app
             const cmd = body.command;
             if (
               typeof cmd !== "string" ||
-              !/^\/[\w-]+$/.test(cmd) ||
+              !/^\/[\w-]+(?: [\w-]+)*$/.test(cmd) ||
               !catalog().scripts.some((s) =>
-                s.commands?.some((c) => c.split(" ")[0] === cmd),
+                s.commandParts?.some((part) => part.command === cmd),
               )
             )
               return new Response("invalid");

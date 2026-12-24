@@ -989,25 +989,23 @@ function detail() {
     "Описание</h3><p>" +
     esc(s.description) +
     "</p>" +
-    (s.commands?.length
+    (s.commandParts?.length
       ? "<h3>" +
         icon("terminal-2") +
         "Команды</h3>" +
-        s.commands
+        s.commandParts
           .map(
-            (c) =>
-              '<button data-do="copy" class="cmd" title="' +
-              esc(c) +
-              '"><code>' +
-              esc(c.split(" ")[0]) +
+            ({ command, hint, note }) =>
+              '<button data-do="copy" class="cmd" title="Скопировать ' +
+              esc(command) +
+              '"><span><code>' +
+              esc(command) +
               "</code>" +
+              (hint ? "<small>" + esc(hint) + "</small>" : "") +
+              "</span>" +
               icon("copy") +
               "</button>" +
-              (c.includes(" ")
-                ? '<p class="cmd-note">' +
-                  esc(c.slice(c.indexOf(" ")).replace(/^\s*[-—–]\s*/, "")) +
-                  "</p>"
-                : ""),
+              (note ? '<p class="cmd-note">' + esc(note) + "</p>" : ""),
           )
           .join("")
       : "") +
